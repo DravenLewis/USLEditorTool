@@ -1,0 +1,8 @@
+shader ComputeContract
+uniform Parameters(binding=0):
+    increment: vec4
+rwstorage<vec4> data(binding=3)
+
+@workgroup(8, 1, 1)
+def compute(id: uvec3 @global_id):
+    data[id.x] = data[id.x] + Parameters.increment

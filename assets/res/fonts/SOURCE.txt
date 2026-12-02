@@ -1,0 +1,7 @@
+Roboto Mono variable font, unmodified.
+Copyright 2015 The Roboto Mono Project Authors.
+Source: https://github.com/google/fonts/tree/main/ofl/robotomono
+Font: https://raw.githubusercontent.com/google/fonts/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf
+License: OFL.txt (SIL Open Font License 1.1)
+Retrieved: 2026-11-30
+SHA-256: 66a80e79d17e4c7cabd162e2916578a4cc08fd19eef6e2a643305eae9c567b2b

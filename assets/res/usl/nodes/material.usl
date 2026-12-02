@@ -1,0 +1,57 @@
+module IgnisMaterialNodes
+
+# @node {"title":"Tint Color","category":"Color","description":"Multiply an RGBA color by a tint.","defaults":{"tint":"vec4(1.0)"},"preview":{"mode":"color","output":"value"}}
+def tint_color_node(color: vec4, tint: vec4) -> vec4:
+    return color * tint
+
+# @node {"title":"Blend Colors","category":"Color","defaults":{"amount":"0.5"}}
+def blend_colors(a: vec4, b: vec4, amount: float) -> vec4:
+    return mix(a, b, amount)
+
+# @node {"title":"UV Transform","category":"Coordinates","defaults":{"scale":"vec2(1.0)","offset":"vec2(0.0)","uv":"input.uv"}}
+def transform_uv(uv: vec2, scale: vec2, offset: vec2) -> vec2:
+    return uv * scale + offset
+
+# @node {"title":"One Minus","category":"Math"}
+def one_minus(value: float) -> float:
+    return 1.0 - value
+
+# @node {"title":"Remap","category":"Math"}
+def remap_value(value: float, low: float, high: float) -> float:
+    return low + value * (high - low)
+# @node {"title":"Add Scalars","category":"Math / Scalar"}
+def add_scalar(a: float, b: float) -> float:
+    return a + b
+
+# @node {"title":"Multiply Scalars","category":"Math / Scalar","defaults":{"b":"1.0"}}
+def multiply_scalar(a: float, b: float) -> float:
+    return a * b
+
+# @node {"title":"Sine","category":"Math / Scalar"}
+def sine_value(value: float) -> float:
+    return sin(value)
+
+# @node {"title":"Scale Color","category":"Color","defaults":{"amount":"1.0"}}
+def scale_color(color: vec4, amount: float) -> vec4:
+    return color * amount
+
+# @node {"title":"Compose RGBA","category":"Color","defaults":{"alpha":"1.0"}}
+def compose_rgba(red: float, green: float, blue: float, alpha: float) -> vec4:
+    return vec4(red, green, blue, alpha)
+
+# @node {"title":"Color RGB","category":"Color"}
+def color_rgb(color: vec4) -> vec3:
+    return color.rgb
+
+# @node {"title":"Color Alpha","category":"Color"}
+def color_alpha(color: vec4) -> float:
+    return color.a
+
+# @node {"title":"Checker Pattern","category":"Procedural","defaults":{"uv":"input.uv","scale":"8.0"},"preview":"scalar"}
+def checker_pattern(uv: vec2, scale: float) -> float:
+    cell = floor(uv * scale)
+    return fract((cell.x + cell.y) * 0.5) * 2.0
+
+# @node {"title":"UV Gradient","category":"Procedural","defaults":{"uv":"input.uv"},"preview":"color"}
+def uv_gradient(uv: vec2) -> vec4:
+    return vec4(uv, 0.0, 1.0)

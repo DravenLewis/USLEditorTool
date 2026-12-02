@@ -1,0 +1,78 @@
+shader GoldScene
+import common.pbr
+
+uniform Scene(binding=0):
+    viewProjection: mat4
+    model: mat4
+    lightViewProjection: mat4
+    camera: vec4
+    sunDirection: vec4
+    sunRadiance: vec4
+    baseColor: vec4
+    material: vec4
+
+texture2D surface(binding=1)
+sampler surfaceSampler(binding=2)
+texture2D shadowMap(binding=3)
+sampler shadowSampler(binding=4)
+
+class Vertex:
+    position: vec3 @location(0)
+    normal: vec3 @location(1)
+    uv: vec2 @location(2)
+
+class Pixel:
+    position: vec4 @position
+    world: vec3 @location(0)
+    normal: vec3 @location(1)
+    uv: vec2 @location(2)
+    lightClip: vec4 @location(3)
+
+def vert(input: Vertex) -> Pixel:
+    world = Scene.model @ vec4(input.position, 1.0)
+    normal = normalize((Scene.model @ vec4(input.normal, 0.0)).xyz)
+    return Pixel(Scene.viewProjection @ world, world.xyz, normal, input.uv, Scene.lightViewProjection @ world)
+
+def sun_visibility(lightClip: vec4, ndotl: float) -> float:
+    projected = lightClip.xyz / lightClip.w
+    uv = vec2(projected.x * 0.5 + 0.5, 0.5 - projected.y * 0.5)
+    if uv.x < 0.0 or uv.x > 1.0 or uv.y < 0.0 or uv.y > 1.0 or projected.z > 1.0:
+        return 1.0
+    bias = max(0.0015 * (1.0 - ndotl), 0.0004)
+    visibility = 0.0
+    for y in range(-1, 2):
+        for x in range(-1, 2):
+            depth = sampleLevel(shadowMap, shadowSampler, uv + vec2(float(x), float(y)) / 1024.0, 0.0).r
+            if projected.z - bias <= depth:
+                visibility += 1.0
+    return visibility / 9.0
+
+def frag(input: Pixel) -> vec4:
+    texel = sample(surface, surfaceSampler, input.uv)
+    base = texel.rgb * Scene.baseColor.rgb
+    metallic = Scene.material.x
+    roughness = clamp(texel.a * Scene.material.y, 0.12, 1.0)
+    if Scene.material.z > 0.5:
+        grid = abs(fract(input.world.xz * 0.5) - vec2(0.5))
+        base *= mix(0.55, 1.0, smoothstep(0.0, 0.018, min(grid.x, grid.y)))
+    normal = normalize(input.normal)
+    view = normalize(Scene.camera.xyz - input.world)
+    light = normalize(-Scene.sunDirection.xyz)
+    halfVector = normalize(view + light)
+    ndotv = max(dot(normal, view), 0.0001)
+    ndotl = max(dot(normal, light), 0.0)
+    ndoth = max(dot(normal, halfVector), 0.0)
+    hdotv = max(dot(halfVector, view), 0.0)
+    f0 = mix(vec3(0.04), base, metallic)
+    fresnel = fresnel_schlick(hdotv, f0)
+    distribution = distribution_ggx(ndoth, roughness)
+    visibility = smith_term(ndotv, roughness) * smith_term(ndotl, roughness)
+    specular = distribution * visibility * fresnel / max(4.0 * ndotv * ndotl, 0.0001)
+    diffuse = (vec3(1.0) - fresnel) * (1.0 - metallic) * base / 3.14159265
+    direct = (diffuse + specular) * Scene.sunRadiance.rgb * Scene.sunRadiance.a * ndotl * sun_visibility(input.lightClip, ndotl)
+    # Analytic sky/ground and broad studio reflection approximate an ambient environment.
+    reflected = reflect(-view, normal)
+    sky = mix(vec3(0.06, 0.045, 0.025), vec3(0.4, 0.5, 0.7), clamp(reflected.y * 0.5 + 0.5, 0.0, 1.0))
+    panel = pow(max(dot(reflected, normalize(vec3(0.4, -0.3, 1.0))), 0.0), 6.0 + 30.0 * (1.0 - roughness))
+    ambient = f0 * (sky * 0.8 + vec3(1.0, 0.85, 0.55) * (panel * 0.85)) + base * (1.0 - metallic) * 0.14
+    return vec4(tone_map(direct + ambient), 1.0)

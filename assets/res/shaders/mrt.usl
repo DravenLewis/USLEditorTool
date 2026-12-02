@@ -1,0 +1,20 @@
+shader MultipleTargets
+storage<vec4> data(binding=3)
+
+class Vertex:
+    position: vec2 @location(0)
+    uv: vec2 @location(1)
+
+class Pixel:
+    position: vec4 @position
+    uv: vec2 @location(0)
+
+class Targets:
+    first: vec4 @target(0)
+    second: vec4 @target(1)
+
+def vert(input: Vertex) -> Pixel:
+    return Pixel(vec4(input.position, 0.0, 1.0), input.uv)
+
+def frag(input: Pixel) -> Targets:
+    return Targets(data[0], vec4(input.uv, 0.5, 1.0))

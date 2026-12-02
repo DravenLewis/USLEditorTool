@@ -1,0 +1,16 @@
+shader SunShadow
+uniform Shadow(binding=0):
+    viewProjection: mat4
+    model: mat4
+
+class Vertex:
+    position: vec3 @location(0)
+
+class Pixel:
+    position: vec4 @position
+
+def vert(input: Vertex) -> Pixel:
+    return Pixel(Shadow.viewProjection @ Shadow.model @ vec4(input.position, 1.0))
+
+def frag(input: Pixel) -> vec4:
+    return vec4(0.0)

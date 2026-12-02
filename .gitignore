@@ -1,0 +1,11 @@
+/.tools/
+/build/
+/dist/
+/custom/
+/artifacts/
+/.venv/
+.vscode/
+__pycache__/
+*.pyc
+*.log
+*.spec.bak

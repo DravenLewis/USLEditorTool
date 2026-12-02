@@ -1,0 +1,24 @@
+shader ProceduralGold
+uniform Draw(binding=0):
+    transform: mat4
+    tint: vec4
+
+class Vertex:
+    position: vec3 @location(0)
+    uv: vec2 @location(1)
+    color: vec4 @location(2)
+
+class Pixel:
+    position: vec4 @position
+    uv: vec2 @location(0)
+    color: vec4 @location(1)
+
+def vert(input: Vertex) -> Pixel:
+    return Pixel(Draw.transform @ vec4(input.position, 1.0), input.uv, input.color * Draw.tint)
+
+# RGB stores linear metallic reflectance; alpha stores perceptual roughness.
+def frag(input: Pixel) -> vec4:
+    brush = 0.5 + 0.5 * sin(input.uv.y * 720.0 + sin(input.uv.x * 24.0) * 1.5)
+    grain = 0.5 + 0.5 * sin(dot(input.uv, vec2(437.0, 941.0)))
+    gold = vec3(1.0, 0.766, 0.336) * (0.91 + 0.09 * brush)
+    return vec4(gold, 0.25 + 0.1 * grain) * input.color

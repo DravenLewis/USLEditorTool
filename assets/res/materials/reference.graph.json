@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "output": "result",
+  "nodes": [
+    {
+      "id": "image",
+      "op": "texture",
+      "inputs": [],
+      "position": [
+        45,
+        80
+      ]
+    },
+    {
+      "id": "tint",
+      "op": "color",
+      "value": [
+        1,
+        0.65,
+        0.2,
+        1
+      ],
+      "inputs": [],
+      "position": [
+        45,
+        250
+      ]
+    },
+    {
+      "id": "result",
+      "op": "multiply",
+      "inputs": [
+        "image",
+        "tint"
+      ],
+      "position": [
+        330,
+        130
+      ]
+    }
+  ]
+}

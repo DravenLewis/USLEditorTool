@@ -1,0 +1,105 @@
+module IgnisProceduralNodes
+
+# Classic gradient noise adapted to USL from webgl-noise classicnoise2D.glsl.
+# Copyright (c) 2011-2016 Stefan Gustavson; MIT license.
+# See LICENSE.webgl-noise.txt and README.md for source and adaptation details.
+
+def _ignis_noise_mod289(x: vec4) -> vec4:
+    return x - floor(x * (1.0 / 289.0)) * 289.0
+
+def _ignis_noise_permute(x: vec4) -> vec4:
+    return _ignis_noise_mod289(((x * 34.0) + 10.0) * x)
+
+# Shared kernel: a positive period wraps the integer lattice before permutation.
+def _ignis_perlin_kernel(position: vec2, period: vec2) -> float:
+    lattice = floor(position.xyxy) + vec4(0.0, 0.0, 1.0, 1.0)
+    offset = fract(position.xyxy) - vec4(0.0, 0.0, 1.0, 1.0)
+    if period.x > 0.0 and period.y > 0.0:
+        lattice = lattice - floor(lattice / period.xyxy) * period.xyxy
+    lattice = _ignis_noise_mod289(lattice)
+    indices = _ignis_noise_permute(_ignis_noise_permute(lattice.xzxz) + lattice.yyww)
+    gx = fract(indices * (1.0 / 41.0)) * 2.0 - 1.0
+    gy = abs(gx) - 0.5
+    gx = gx - floor(gx + 0.5)
+    g00 = vec2(gx.x, gy.x)
+    g10 = vec2(gx.y, gy.y)
+    g01 = vec2(gx.z, gy.z)
+    g11 = vec2(gx.w, gy.w)
+    norm = vec4(1.79284291400159) - 0.85373472095314 * vec4(dot(g00, g00), dot(g10, g10), dot(g01, g01), dot(g11, g11))
+    n00 = norm.x * dot(g00, vec2(offset.x, offset.y))
+    n10 = norm.y * dot(g10, vec2(offset.z, offset.y))
+    n01 = norm.z * dot(g01, vec2(offset.x, offset.w))
+    n11 = norm.w * dot(g11, vec2(offset.z, offset.w))
+    t = offset.xy
+    fade = t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+    nx = mix(vec2(n00, n01), vec2(n10, n11), fade.x)
+    return 2.3 * mix(nx.x, nx.y, fade.y)
+
+# Signed classic 2D gradient noise, approximately [-1, 1].
+# @node {"title":"Perlin Noise 2D","category":"Procedural/Noise","description":"Texture-free classic Perlin gradient noise, approximately [-1, 1]. MIT adaptation of Stefan Gustavson's webgl-noise. Use Noise Texture for a [0, 1] mask.","defaults":{"position":"input.uv * 8.0"},"preview":"scalar"}
+def perlin_noise_2d(position: vec2) -> float:
+    return _ignis_perlin_kernel(position, vec2(0.0))
+
+# @node {"title":"Noise Texture","category":"Procedural/Noise","description":"Classic Perlin noise remapped and clamped to [0, 1]. Scale controls frequency; offset translates the pattern.","defaults":{"uv":"input.uv","scale":"8.0","offset":"vec2(0.0)"},"preview":"scalar"}
+def noise_texture(uv: vec2, scale: float, offset: vec2) -> float:
+    return clamp(perlin_noise_2d(uv * scale + offset) * 0.5 + 0.5, 0.0, 1.0)
+
+# @node {"title":"Tileable Perlin 2D","category":"Procedural/Noise","description":"Signed gradient noise with a repeating integer lattice. Period is rounded down and clamped to at least one cell. Points separated by period have the same value.","defaults":{"position":"input.uv * 8.0","period":"vec2(8.0)"},"preview":"scalar"}
+def tileable_perlin_2d(position: vec2, period: vec2) -> float:
+    return _ignis_perlin_kernel(position, max(floor(period), vec2(1.0)))
+
+# @node {"title":"Fractal Noise (fBM)","category":"Procedural/Noise","description":"Normalized sum of up to eight Perlin octaves, mapped to [0, 1]. Lacunarity increases frequency; gain reduces amplitude.","defaults":{"uv":"input.uv","scale":"5.0","octaves":"5","lacunarity":"2.0","gain":"0.5"},"preview":"scalar"}
+def fractal_noise(uv: vec2, scale: float, octaves: int, lacunarity: float, gain: float) -> float:
+    position = uv * scale
+    amplitude = 1.0
+    total = 0.0
+    weight = 0.0
+    for octave in range(8):
+        if octave < octaves:
+            total += perlin_noise_2d(position) * amplitude
+            weight += amplitude
+            position = position * max(lacunarity, 0.001) + vec2(17.1, 9.2)
+            amplitude *= clamp(gain, 0.0, 1.0)
+    return clamp(0.5 + 0.5 * total / max(weight, 0.00001), 0.0, 1.0)
+
+# @node {"title":"Noise Turbulence","category":"Procedural/Noise","description":"Five octaves of absolute Perlin noise for clouds, fire and marble masks.","defaults":{"uv":"input.uv","scale":"6.0"},"preview":"scalar"}
+def noise_turbulence(uv: vec2, scale: float) -> float:
+    position = uv * scale
+    total = 0.0
+    amplitude = 0.5
+    for octave in range(5):
+        total += abs(perlin_noise_2d(position)) * amplitude
+        position = position * 2.0 + vec2(13.2, 7.1)
+        amplitude *= 0.5
+    return clamp(total / 0.96875, 0.0, 1.0)
+
+# Original cell hash used by the following nodes. This is not a Perlin implementation.
+def _ignis_cell_random(cell: vec2) -> vec2:
+    seed = vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))
+    return fract(sin(seed) * 43758.5453)
+
+# @node {"title":"White Noise 2D","category":"Procedural/Noise","description":"Deterministic [0, 1] random value per grid cell. Uses a sine hash; exact values can differ between GPU backends.","defaults":{"uv":"input.uv","scale":"64.0"},"preview":"scalar"}
+def white_noise_2d(uv: vec2, scale: float) -> float:
+    return _ignis_cell_random(floor(uv * scale)).x
+
+# @node {"title":"Voronoi Distance","category":"Procedural/Noise","description":"Distance to the nearest jittered cell position (F1), searching a 3x3 neighborhood. Jitter is clamped to [0, 1].","defaults":{"uv":"input.uv","scale":"8.0","jitter":"1.0"},"preview":"scalar"}
+def voronoi_distance(uv: vec2, scale: float, jitter: float) -> float:
+    position = uv * scale
+    cell = floor(position)
+    local = fract(position)
+    nearest = 8.0
+    for y in range(-1, 2):
+        for x in range(-1, 2):
+            neighbor = vec2(float(x), float(y))
+            feature = mix(vec2(0.5), _ignis_cell_random(cell + neighbor), clamp(jitter, 0.0, 1.0))
+            delta = neighbor + feature - local
+            nearest = min(nearest, dot(delta, delta))
+    return sqrt(nearest)
+
+# @node {"title":"Wave Bands","category":"Procedural/Patterns","description":"Sine bands in the U direction, in [0, 1]. Rotate the UVs to change direction.","defaults":{"uv":"input.uv","scale":"8.0","phase":"0.0"},"preview":"scalar"}
+def wave_bands(uv: vec2, scale: float, phase: float) -> float:
+    return 0.5 + 0.5 * sin(uv.x * scale * 6.28318530718 + phase)
+
+# @node {"title":"Radial Gradient","category":"Procedural/Patterns","description":"A circular [0, 1] falloff from center to radius.","defaults":{"uv":"input.uv","center":"vec2(0.5)","radius":"0.5"},"preview":"scalar"}
+def radial_gradient(uv: vec2, center: vec2, radius: float) -> float:
+    return clamp(1.0 - length(uv - center) / max(abs(radius), 0.00001), 0.0, 1.0)

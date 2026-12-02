@@ -1,0 +1,3 @@
+[submodule "lib/usl"]
+	path = lib/usl
+	url = https://github.com/DravenLewis/USLCompiler.git

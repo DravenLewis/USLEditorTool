@@ -1,0 +1,19 @@
+module PBR
+# GGX distribution, Smith visibility approximation and Schlick Fresnel.
+# Reference: https://google.github.io/filament/main/filament.html
+def fresnel_schlick(cosine: float, f0: vec3) -> vec3:
+    return f0 + (vec3(1.0) - f0) * pow(1.0 - cosine, 5.0)
+
+def distribution_ggx(ndoth: float, roughness: float) -> float:
+    alpha = roughness * roughness
+    alpha2 = alpha * alpha
+    denominator = ndoth * ndoth * (alpha2 - 1.0) + 1.0
+    return alpha2 / max(3.14159265 * denominator * denominator, 0.00001)
+
+def smith_term(ndot: float, roughness: float) -> float:
+    k = (roughness + 1.0) * (roughness + 1.0) / 8.0
+    return ndot / max(ndot * (1.0 - k) + k, 0.00001)
+
+def tone_map(color: vec3) -> vec3:
+    mapped = color * (2.51 * color + 0.03) / (color * (2.43 * color + 0.59) + 0.14)
+    return pow(clamp(mapped, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2))

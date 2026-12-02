@@ -1,0 +1,25 @@
+module IgnisCoordinateNodes
+
+# @node {"title":"Rotate UV","category":"Coordinates","description":"Rotate UVs about a center. Angle is in radians.","defaults":{"uv":"input.uv","angle":"0.0","center":"vec2(0.5)"}}
+def rotate_uv(uv: vec2, angle: float, center: vec2) -> vec2:
+    position = uv - center
+    c = cos(angle)
+    s = sin(angle)
+    return vec2(position.x * c - position.y * s, position.x * s + position.y * c) + center
+
+# @node {"title":"Tile UV","category":"Coordinates","description":"Scale, offset and repeat UV coordinates with fract.","defaults":{"uv":"input.uv","tiling":"vec2(1.0)","offset":"vec2(0.0)"}}
+def tile_uv(uv: vec2, tiling: vec2, offset: vec2) -> vec2:
+    return fract(uv * tiling + offset)
+
+# @node {"title":"Polar Coordinates","category":"Coordinates","description":"Convert UVs to (radius, angle in turns). Angle wraps from -0.5 to 0.5.","defaults":{"uv":"input.uv","center":"vec2(0.5)"}}
+def polar_coordinates(uv: vec2, center: vec2) -> vec2:
+    delta = uv - center
+    return vec2(length(delta), atan2(delta.y, delta.x) / 6.28318530718)
+
+# @node {"title":"Flipbook UV","category":"Coordinates","description":"UVs for a frame in a left-to-right, top-to-bottom sprite grid. Columns, rows and frame are rounded down; negative frames wrap.","defaults":{"uv":"input.uv","columns":"4.0","rows":"4.0","frame":"0.0"}}
+def flipbook_uv(uv: vec2, columns: float, rows: float, frame: float) -> vec2:
+    grid = max(floor(vec2(columns, rows)), vec2(1.0))
+    count = grid.x * grid.y
+    index = floor(frame) - floor(floor(frame) / count) * count
+    cell = vec2(mod(index, grid.x), floor(index / grid.x))
+    return (uv + cell) / grid

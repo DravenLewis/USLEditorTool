@@ -1,0 +1,32 @@
+module MaterialOutputs
+
+# @node {"title":"Principled BSDF","category":"Output","output":true,"domain":"pbr","description":"Metallic/roughness GGX surface with Schlick Fresnel. Normals are in world space.","defaults":{"albedo":"vec3(0.7, 0.32, 0.12)","normal":"input.normal","metallic":"0.0","roughness":"0.4","specular":"0.5","emission":"vec3(0.0)","occlusion":"1.0","alpha":"1.0","view_direction":"normalize(MaterialScene.eye.xyz - input.worldPosition)"}}
+def principled_bsdf(albedo: vec3, normal: vec3, metallic: float, roughness: float, specular: float, emission: vec3, occlusion: float, alpha: float, view_direction: vec3) -> vec4:
+    n = normalize(normal)
+    v = normalize(view_direction)
+    l = normalize(vec3(-0.45, 0.7, 0.9))
+    h = normalize(v + l)
+    nv = max(dot(n, v), 0.001)
+    nl = max(dot(n, l), 0.0)
+    nh = max(dot(n, h), 0.0)
+    vh = max(dot(v, h), 0.0)
+    metal = clamp(metallic, 0.0, 1.0)
+    r = clamp(roughness, 0.045, 1.0)
+    a = r * r
+    a2 = a * a
+    denom = nh * nh * (a2 - 1.0) + 1.0
+    distribution = a2 / max(3.14159265 * denom * denom, 0.00001)
+    k = (r + 1.0) * (r + 1.0) / 8.0
+    geometry = nv / (nv * (1.0 - k) + k) * nl / (nl * (1.0 - k) + k)
+    f0 = mix(vec3(0.08 * clamp(specular, 0.0, 1.0)), albedo, metal)
+    fresnel = f0 + (vec3(1.0) - f0) * pow(1.0 - vh, 5.0)
+    reflection = fresnel * distribution * geometry / max(4.0 * nv * nl, 0.001)
+    diffuse = (vec3(1.0) - fresnel) * (1.0 - metal) * albedo / 3.14159265
+    ambient = albedo * (0.08 + 0.12 * max(n.y, 0.0)) * clamp(occlusion, 0.0, 1.0)
+    linear_color = ambient + (diffuse + reflection) * nl * 2.5 + emission
+    mapped = linear_color / (linear_color + vec3(1.0))
+    return vec4(pow(max(mapped, vec3(0.0)), vec3(1.0 / 2.2)), clamp(alpha, 0.0, 1.0))
+
+# @node {"title":"Unlit Surface","category":"Output","output":true,"domain":"unlit","defaults":{"color":"vec4(1.0)","emission":"vec3(0.0)"}}
+def unlit_surface(color: vec4, emission: vec3) -> vec4:
+    return vec4(color.rgb + emission, color.a)

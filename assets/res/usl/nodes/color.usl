@@ -1,0 +1,35 @@
+module IgnisColorNodes
+
+# @node {"title":"Luminance","category":"Color/Adjust","description":"Rec.709 luminance weights for linear RGB. Alpha is ignored.","preview":"scalar"}
+def color_luminance(color: vec4) -> float:
+    return dot(color.rgb, vec3(0.2126, 0.7152, 0.0722))
+
+# @node {"title":"Saturation","category":"Color/Adjust","description":"Interpolate from luminance to the input RGB. Zero is grayscale; one preserves color. Alpha is preserved.","defaults":{"amount":"1.0"}}
+def adjust_saturation(color: vec4, amount: float) -> vec4:
+    gray = vec3(color_luminance(color))
+    return vec4(mix(gray, color.rgb, amount), color.a)
+
+# @node {"title":"Contrast","category":"Color/Adjust","description":"Adjust RGB contrast about a pivot without clipping HDR values. Alpha is preserved.","defaults":{"amount":"1.0","pivot":"0.5"}}
+def adjust_contrast(color: vec4, amount: float, pivot: float) -> vec4:
+    return vec4((color.rgb - vec3(pivot)) * amount + vec3(pivot), color.a)
+
+# @node {"title":"Exposure","category":"Color/Adjust","description":"Multiply linear RGB by 2^stops. Alpha is preserved.","defaults":{"stops":"0.0"}}
+def adjust_exposure(color: vec4, stops: float) -> vec4:
+    return vec4(color.rgb * exp2(stops), color.a)
+
+# @node {"title":"Invert Color","category":"Color/Adjust","description":"Invert RGB around one; preserve alpha."}
+def invert_color(color: vec4) -> vec4:
+    return vec4(vec3(1.0) - color.rgb, color.a)
+
+# @node {"title":"Color Ramp (2 stops)","category":"Color","description":"Interpolate between two colors using a clamped mask.","defaults":{"factor":"0.5","low":"vec4(0.0, 0.0, 0.0, 1.0)","high":"vec4(1.0)"}}
+def two_color_ramp(factor: float, low: vec4, high: vec4) -> vec4:
+    return mix(low, high, clamp(factor, 0.0, 1.0))
+
+# @node {"title":"Multiply Blend","category":"Color/Blend","description":"Blend base RGB toward base * blend. Factor is clamped; base alpha is preserved.","defaults":{"factor":"1.0"}}
+def multiply_blend(base: vec4, blend: vec4, factor: float) -> vec4:
+    return vec4(mix(base.rgb, base.rgb * blend.rgb, clamp(factor, 0.0, 1.0)), base.a)
+
+# @node {"title":"Screen Blend","category":"Color/Blend","description":"Screen RGB blend for colors in [0, 1]. Factor is clamped; base alpha is preserved.","defaults":{"factor":"1.0"}}
+def screen_blend(base: vec4, blend: vec4, factor: float) -> vec4:
+    screened = vec3(1.0) - (vec3(1.0) - base.rgb) * (vec3(1.0) - blend.rgb)
+    return vec4(mix(base.rgb, screened, clamp(factor, 0.0, 1.0)), base.a)

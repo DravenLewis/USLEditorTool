@@ -1,0 +1,70 @@
+module IgnisMathNodes
+
+# @node {"title":"Map Range","category":"Math/Range","description":"Map between arbitrary ranges; reversed input ranges work. Equal endpoints return out_min. Optionally clamp the interpolation factor.","defaults":{"value":"0.5","in_min":"0.0","in_max":"1.0","out_min":"0.0","out_max":"1.0","clamped":"True"},"preview":"scalar"}
+def map_range(value: float, in_min: float, in_max: float, out_min: float, out_max: float, clamped: bool) -> float:
+    span = in_max - in_min
+    if abs(span) < 0.000001:
+        return out_min
+    t = (value - in_min) / span
+    if clamped:
+        t = clamp(t, 0.0, 1.0)
+    return mix(out_min, out_max, t)
+
+# @node {"title":"Inverse Lerp","category":"Math/Range","description":"Unclamped factor between two endpoints. Equal endpoints return zero.","defaults":{"value":"0.5","a":"0.0","b":"1.0"},"preview":"scalar"}
+def inverse_lerp(value: float, a: float, b: float) -> float:
+    if abs(b - a) < 0.000001:
+        return 0.0
+    return (value - a) / (b - a)
+
+# @node {"title":"Ping Pong","category":"Math/Range","description":"Triangle wave from zero to the absolute length and back.","defaults":{"value":"0.5","length":"1.0"},"preview":"scalar"}
+def ping_pong(value: float, length: float) -> float:
+    extent = max(abs(length), 0.000001)
+    wrapped = value - floor(value / (2.0 * extent)) * (2.0 * extent)
+    return extent - abs(wrapped - extent)
+
+# @node {"title":"Posterize","category":"Math/Range","description":"Quantize a [0, 1] value into at least two equally spaced levels.","defaults":{"value":"0.5","levels":"4.0"},"preview":"scalar"}
+def posterize(value: float, levels: float) -> float:
+    steps = max(floor(levels) - 1.0, 1.0)
+    return floor(clamp(value, 0.0, 1.0) * steps + 0.5) / steps
+
+# @node {"title":"Compare","category":"Math/Scalar","description":"One when A and B differ by no more than epsilon; otherwise zero.","defaults":{"epsilon":"0.001"},"preview":"scalar"}
+def compare_values(a: float, b: float, epsilon: float) -> float:
+    if abs(a - b) <= abs(epsilon):
+        return 1.0
+    return 0.0
+
+# @node {"title":"Safe Divide","category":"Math/Scalar","description":"Divide scalars; return zero when the denominator is near zero.","defaults":{"numerator":"1.0","denominator":"1.0"},"preview":"scalar"}
+def safe_divide(numerator: float, denominator: float) -> float:
+    if abs(denominator) < 0.000001:
+        return 0.0
+    return numerator / denominator
+
+# @node {"title":"Degrees to Radians","category":"Math/Angles","preview":"scalar"}
+def degrees_to_radians(degrees: float) -> float:
+    return degrees * 0.01745329252
+
+# @node {"title":"Radians to Degrees","category":"Math/Angles","preview":"scalar"}
+def radians_to_degrees(radians: float) -> float:
+    return radians * 57.2957795131
+
+# @node {"title":"Vector Distance","category":"Math/Vector","description":"Euclidean distance between two 3D points.","preview":"scalar"}
+def vector_distance(a: vec3, b: vec3) -> float:
+    return length(a - b)
+
+# @node {"title":"Reflect Vector","category":"Math/Vector","description":"Reflect an incident vector about a normalized normal. Both vectors must share a coordinate space.","defaults":{"incident":"vec3(0.0, -1.0, 0.0)","normal":"vec3(0.0, 1.0, 0.0)"},"preview":"normal"}
+def reflect_vector(incident: vec3, normal: vec3) -> vec3:
+    return reflect(incident, normalize(normal))
+
+# @node {"title":"Combine XYZ","category":"Math/Vector"}
+def combine_xyz(x: float, y: float, z: float) -> vec3:
+    return vec3(x, y, z)
+
+class IgnisVectorChannels:
+    x: float
+    y: float
+    z: float
+    w: float
+
+# @node {"title":"Separate XYZW","category":"Math/Vector","description":"Expose the four scalar components of a vector.","defaults":{"value":"vec4(0.0)"},"preview":"off"}
+def separate_xyzw(value: vec4) -> IgnisVectorChannels:
+    return IgnisVectorChannels(value.x, value.y, value.z, value.w)

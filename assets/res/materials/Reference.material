@@ -1,0 +1,180 @@
+{
+  "format": "ignis.material",
+  "version": 1,
+  "meta": {
+    "name": "Reference Tint",
+    "domain": "unlit",
+    "description": "Image sample tinted with a reusable USL node.",
+    "source_policy": "expressions-and-calls; preserve-control-flow-source",
+    "schema": 1
+  },
+  "images": [
+    {
+      "id": "reference",
+      "path": "../textures/reference.png",
+      "color_space": "linear"
+    }
+  ],
+  "usl": [
+    {
+      "path": "../usl/nodes/material.usl"
+    }
+  ],
+  "graph": {
+    "version": 2,
+    "kind": "usl_graph",
+    "functions": [
+      {
+        "name": "frag",
+        "params": [
+          {
+            "name": "input",
+            "type": "Pixel"
+          }
+        ],
+        "return_type": "vec4",
+        "signature": "def frag(input: Pixel) -> vec4:",
+        "decorators": "",
+        "nodes": [
+          {
+            "op": "reference",
+            "title": "Texture Coordinates",
+            "type": "vec2",
+            "inputs": [],
+            "input_ports": [],
+            "id": "frag_new_0",
+            "position": [
+              0,
+              20
+            ],
+            "outputs": [
+              {
+                "name": "value",
+                "type": "vec2"
+              }
+            ],
+            "expression": "input.uv"
+          },
+          {
+            "op": "image",
+            "title": "Sample / reference",
+            "type": "vec4",
+            "inputs": [
+              [
+                "frag_new_0",
+                "value"
+              ]
+            ],
+            "input_ports": [
+              {
+                "name": "UV",
+                "type": "vec2",
+                "default": "input.uv"
+              }
+            ],
+            "id": "frag_new_1",
+            "position": [
+              300,
+              20
+            ],
+            "outputs": [
+              {
+                "name": "value",
+                "type": "vec4"
+              }
+            ],
+            "image": "reference"
+          },
+          {
+            "op": "literal",
+            "title": "Vec4",
+            "type": "vec4",
+            "value": "vec4(1.0, 0.65, 0.2, 1.0)",
+            "inputs": [],
+            "input_ports": [],
+            "id": "frag_new_2",
+            "position": [
+              300,
+              230
+            ],
+            "outputs": [
+              {
+                "name": "value",
+                "type": "vec4"
+              }
+            ]
+          },
+          {
+            "op": "call",
+            "title": "Tint Color",
+            "type": "vec4",
+            "function": "tint_color_node",
+            "input_ports": [
+              {
+                "name": "color",
+                "type": "vec4",
+                "default": "vec4(0.0)"
+              },
+              {
+                "name": "tint",
+                "type": "vec4",
+                "default": "vec4(1.0)"
+              }
+            ],
+            "inputs": [
+              [
+                "frag_new_1",
+                "value"
+              ],
+              [
+                "frag_new_2",
+                "value"
+              ]
+            ],
+            "id": "frag_new_3",
+            "position": [
+              600,
+              20
+            ],
+            "outputs": [
+              {
+                "name": "value",
+                "type": "vec4"
+              }
+            ]
+          },
+          {
+            "id": "material_output",
+            "op": "return",
+            "title": "Material Output",
+            "type": "void",
+            "inputs": [
+              [
+                "frag_new_3",
+                "value"
+              ]
+            ],
+            "input_ports": [
+              {
+                "name": "Color",
+                "type": "vec4",
+                "default": "vec4(0.0)"
+              }
+            ],
+            "outputs": [],
+            "position": [
+              930,
+              20
+            ]
+          }
+        ],
+        "sequence": [
+          "material_output"
+        ],
+        "source_line": 21
+      }
+    ],
+    "active": "frag",
+    "comments": []
+  }
+}

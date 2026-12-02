@@ -1,0 +1,12 @@
+module ColorHelpers
+
+# Value classes collect reusable data and methods. self is read-only.
+class Tint:
+    color: vec4
+
+    def apply(self, value: vec4) -> vec4:
+        return value * self.color
+
+def tint_color(value: vec4, color: vec4) -> vec4:
+    tint = Tint(color)
+    return tint.apply(value)
