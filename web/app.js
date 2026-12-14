@@ -1,4 +1,5 @@
 import {installCodeEditor} from "./code-workspace.js";
+import {installShaderPreview} from "./code-preview.js";
 import {builtinFiles} from "./builtin-library.js";
 const $ = id => document.getElementById(id);
 const starter = {"main.usl":`shader Example
@@ -22,7 +23,7 @@ let active=Object.hasOwn(files,"main.usl")?"main.usl":Object.keys(files)[0], ent
 function persist(){try{localStorage.setItem(key,JSON.stringify(files))}catch{$("status").textContent="Local save unavailable; export your project."}}
 function refresh(){const list=$("files"), selector=$("entry");list.replaceChildren();selector.replaceChildren();for(const name of Object.keys(files).sort()){const b=document.createElement("button");b.textContent=name;b.classList.toggle("active",name===active);b.onclick=()=>{active=name;refresh()};list.append(b);const o=document.createElement("option");o.value=o.textContent=name;selector.append(o)}selector.value=entry;$("source").value=files[active];$("filename").textContent=active;persist();codeEditor?.refresh();window.dispatchEvent(new Event("usl:files"))}
 $("source").addEventListener("input",()=>{files[active]=$("source").value;persist();window.dispatchEvent(new Event("usl:files"))});
-codeEditor=installCodeEditor({getFiles:()=>files,getActive:()=>active,open:path=>{if(Object.hasOwn(files,path)){active=path;refresh()}},compile:()=>$("compile").click()});
+codeEditor=installCodeEditor({getFiles:()=>files,getActive:()=>active,open:path=>{if(Object.hasOwn(files,path)){active=path;refresh()}},compile:()=>$("compile").click(),preview:()=>$("code-preview-run").click()});
 $("entry").onchange=e=>entry=e.target.value;
 $("add").onclick=()=>{const p=prompt("Relative .usl file path","new.usl");if(p===null)return;if(!validPath(p)||Object.hasOwn(files,p)){alert("Invalid or existing .usl path");return}files[p]="module NewModule\n";active=p;refresh()};
 $("remove").onclick=()=>{if(Object.keys(files).length===1||!confirm("Delete "+active+"?"))return;delete files[active];if(entry===active)entry=Object.keys(files)[0];active=Object.keys(files)[0];refresh()};
@@ -38,6 +39,7 @@ $("copy-output").onclick=async()=>{try{await navigator.clipboard.writeText($("ou
 // Share local project files with graph authoring without exposing credentials or a server.
 window.uslProject={files:()=>({...files}),putMany:incoming=>{const next=validate(incoming);files=Object.assign(Object.create(null),files,next);persist();refresh()},put:(path,source)=>{if(!validPath(path)||typeof source!=="string")throw Error("Invalid USL file");files[path]=source;persist();refresh()},open:path=>{if(Object.hasOwn(files,path)){active=path;refresh();$("code-tab").click()}}};
 window.addEventListener("usl:project-changed",()=>refresh());
+installShaderPreview({getFiles:()=>({...files}),getActive:()=>active,getEntry:()=>entry,getLegacy:()=>$("legacy").checked,getLimit:()=>Number($("limit").value)});
 // Graph authoring only writes a named generated file, never overwrites arbitrary source.
 window.addEventListener("usl:generated",event=>{
     const path="graph.usl";

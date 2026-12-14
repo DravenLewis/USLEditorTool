@@ -26,6 +26,8 @@ try:
             page.locator("#compile").click()
             expect(page.locator("#status")).to_have_text("Compilation successful", timeout=30000)
             expect(page.locator("#output")).to_contain_text("SV_Target0")
+            page.locator("#code-preview-run").click()
+            expect(page.locator("#code-preview-status")).to_have_text("Compiled USL shader ready", timeout=30000)
         expect(page.locator("#highlight .tok-keyword").first).to_have_text("shader")
         expect(page.locator("#line-numbers")).to_contain_text("1")
         expect(page.locator("#outline")).to_contain_text("frag")

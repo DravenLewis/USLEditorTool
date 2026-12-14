@@ -37,7 +37,7 @@ function geometry(name){
 }
 
 const meshCache=new Map();
-async function meshData(name){
+export async function meshData(name){
  if(!["Torus","Suzanne"].includes(name))return geometry(name);
  if(!meshCache.has(name))meshCache.set(name,(async()=>{
   const response=await fetch("./builtin/preview/"+name.toLowerCase()+".obj");
