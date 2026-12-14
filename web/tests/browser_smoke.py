@@ -104,6 +104,15 @@ try:
             page.locator("#graph-generate").click()
         assert 'import "custom/tint.usl" as Node_custom_tint_usl' in page.locator("#source").input_value()
         page.locator("#graph-tab").click()
+        page.locator("#designer-add").click()
+        page.locator("#designer-generate").click()
+        expect(page.locator("#designer-source")).to_contain_text("def custom_color")
+        if args.wasm:
+            page.locator("#designer-save").click()
+            expect(page.locator("#node-designer")).not_to_be_visible(timeout=30000)
+            expect(page.locator("#custom-palette")).to_contain_text("Custom Color")
+        else:
+            page.locator("#node-designer").get_by_role("button", name="Cancel").click()
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("#sample-material").select_option("Reference")
         expect(page.locator("#graph-nodes")).to_contain_text("Sample")

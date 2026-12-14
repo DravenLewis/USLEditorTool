@@ -2,6 +2,7 @@ import {palette,newGraph,activeFunction,makeNode,customNode,validate,connect,gen
 import {discoverNodes} from "./custom-nodes.js";
 import {createPreview} from "./preview.js";
 import {createNodePreviews} from "./node-previews.js";
+import {installDesigner} from "./node-designer.js";
 import {sampleMaterials} from "./builtin-library.js";
 import {getImage,saveImage,fileData,collectImages,imageKey} from "./asset-store.js";
 const $=id=>document.getElementById(id),key="usl-studio-graph-v1",copy=x=>JSON.parse(JSON.stringify(x));
@@ -47,7 +48,8 @@ $("node-search").oninput=updatePalette;
 window.addEventListener("usl:files",()=>{updatePalette();if(!$("graph-workspace").hidden){renderResources();updatePreview()}});
 const starterCustom='module TintNodes\n\n# @node {"title":"Tint Strength","defaults":{"color":"vec4(1.0)","strength":"1.0"}}\ndef tint_strength(color: vec4, strength: float) -> vec4:\n    return color * strength\n';
 function openCustom(path="custom/tint.usl",source=starterCustom){$("custom-path").value=path;$("custom-source").value=source;$("custom-error").textContent="";$("custom-dialog").showModal()}
-$("custom-add").onclick=()=>openCustom();$("custom-import").onclick=()=>$("custom-upload").click();$("custom-upload").onchange=async e=>{const f=e.target.files[0];if(f)openCustom("custom/"+f.name,await f.text());e.target.value=""};
+$("custom-add").onclick=()=>openCustom();
+$("designer-add").onclick=()=>designer.open();$("custom-import").onclick=()=>$("custom-upload").click();$("custom-upload").onchange=async e=>{const f=e.target.files[0];if(f)openCustom("custom/"+f.name,await f.text());e.target.value=""};
 function migratePorts(path,defs){
  const byName=new Map(defs.map(n=>[n.function.split("::").at(-1),n]));
  for(const f of graph.functions){
@@ -99,7 +101,7 @@ function inspector(){
  const p=$("node-inspector");p.replaceChildren();const n=fn().nodes.find(n=>n.id===selected);
  if(!n){p.textContent="Select a node.";return}
  p.append(element("strong","",n.title));if(n.description)p.append(element("p","",n.description));
- if(n.module)p.append(button("Edit USL module",()=>window.uslProject.open(modulePath(n.module))));
+ if(n.module){p.append(button("Edit USL module",()=>window.uslProject.open(modulePath(n.module))));if(!n.module.startsWith("builtin/"))p.append(button("Edit node interface",()=>designer.open(modulePath(n.module),n.function.split("::").at(-1))))}
  field(p,"Title",n.title,v=>commit(()=>n.title=v));
  if(n.op==="literal")field(p,"Value (USL)",n.value,v=>commit(()=>n.value=v));
  if(n.op==="reference"||n.op==="expression")field(p,"Expression",n.expression,v=>commit(()=>n.expression=v));
@@ -178,3 +180,5 @@ function updateNodePreviews(){
  nodePreviews.update(graph,window.uslProject.files(),targets,$("animate-inputs").checked);
 }
 $("node-previews-toggle").onchange=updateNodePreviews;
+
+const designer=installDesigner({getFiles:()=>window.uslProject.files(),library:libraryNodes,save(path,source){const defs=discoverNodes(path,source);window.uslProject.put(path,source);commit(()=>migratePorts(path,defs));updatePalette();status("Validated and saved "+path)}});
