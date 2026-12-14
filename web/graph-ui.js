@@ -3,6 +3,7 @@ import {discoverNodes} from "./custom-nodes.js";
 import {createPreview} from "./preview.js";
 import {createNodePreviews} from "./node-previews.js";
 import {installDesigner} from "./node-designer.js";
+import {importSourceGraph,exportSourceGraph} from "./source-graph.js";
 import {sampleMaterials} from "./builtin-library.js";
 import {getImage,saveImage,fileData,collectImages,imageKey} from "./asset-store.js";
 const $=id=>document.getElementById(id),key="usl-studio-graph-v1",copy=x=>JSON.parse(JSON.stringify(x));
@@ -82,7 +83,7 @@ async function renderResources(){
  const ticket=++resourceToken,m=material(graph),inputs=$("material-input-list"),images=$("image-list"),modules=$("module-list");
  inputs.replaceChildren();images.replaceChildren();modules.replaceChildren();
  for(const item of m.inputs){const row=element("div","input-row");row.append(element("strong","",item.name+" : "+item.type));inputValueControl(row,item);row.append(button("Add input node",()=>spawn((id,p)=>materialInputNode(item,id,p))),button("Remove input",()=>{if(usedInput(item.id)){status("Remove its input nodes first.");return}commit(()=>m.inputs=m.inputs.filter(i=>i.id!==item.id))}));inputs.append(row)}
- const files=window.uslProject?.files()||{},deps=toMaterial(graph).usl;
+ const files=window.uslProject?.files()||{},deps=graph.raw?[]:toMaterial(graph).usl;
  for(const dep of deps){const path=modulePath(dep.path),row=element("div","resource-row");row.append(element("strong","",dep.path),element("div",Object.hasOwn(files,path)?"":"resource-missing",Object.hasOwn(files,path)?"Linked":"Missing module: import the .usl file"));
  if(Object.hasOwn(files,path))row.append(button("Open module",()=>window.uslProject.open(path)));
  if(m.usl.some(d=>d.path===dep.path))row.append(button("Remove library reference",()=>{if(graph.functions.some(f=>f.nodes.some(n=>n.module&&modulePath(n.module)===path))){status("Remove dependent nodes first.");return}commit(()=>m.usl=m.usl.filter(d=>d.path!==dep.path))}));
@@ -121,7 +122,7 @@ function wires(){
 function connectPending(id,i){const ref=pending;pending=null;if(ref)commit(()=>connect(graph,ref.id,id,i,ref.port))}
 function render(){
  const layer=$("graph-nodes"),functionSelect=$("graph-function");functionSelect.replaceChildren(...graph.functions.map(f=>option(f.name)));functionSelect.value=graph.active;
- const output=graph.functions.find(f=>f.name==="frag")?.nodes.find(n=>n.op==="return");$("surface-kind").value=output?.function||"color";
+ const output=graph.functions.find(f=>f.name==="frag")?.nodes.find(n=>n.op==="return");$("surface-kind").value=output?.function||"color";$("surface-kind").disabled=!!graph.raw;
  layer.replaceChildren();for(const n of fn().nodes){
  const item=element("article","graph-node"+(selected===n.id?" selected":""));item.dataset.nodeId=n.id;item.style.left=n.position[0]+"px";item.style.top=n.position[1]+"px";
  const title=element("div","node-title",n.title);title.title=n.description||n.title;if(/^#[0-9a-fA-F]{6}$/.test(n.style?.color||""))title.style.background=n.style.color;
@@ -169,11 +170,11 @@ document.addEventListener("keydown",e=>{if($("graph-workspace").hidden||$("custo
 function updateSource(){try{$("graph-source-text").textContent=generate(graph)}catch(e){$("graph-source-text").textContent=e.message}}
 $("graph-source-toggle").onchange=()=>{$("graph-source-text").hidden=!$("graph-source-toggle").checked;if($("graph-source-toggle").checked)updateSource()};
 $("animate-inputs").onchange=()=>updatePreview(true);
-function updatePreview(force=false){if($("graph-workspace").hidden)return;if(!preview)preview=createPreview($("material-preview"),$("preview-status"),$("preview-mesh"),$("preview-lit"),$("preview-reset"));preview.update(graph,window.uslProject?.files()||{}, {animate:$("animate-inputs").checked,force})}
+function updatePreview(force=false){if($("graph-workspace").hidden)return;if(graph.raw){preview?.pause();$("preview-status").textContent="Raw shader graph — Generate USL and use the code preview.";return}if(!preview)preview=createPreview($("material-preview"),$("preview-status"),$("preview-mesh"),$("preview-lit"),$("preview-reset"));preview.update(graph,window.uslProject?.files()||{}, {animate:$("animate-inputs").checked,force})}
 updatePalette();
 
 function updateNodePreviews(){
- if($("graph-workspace").hidden||graph.active!=="frag"||!$("node-previews-toggle").checked){nodePreviews?.pause();return}
+ if($("graph-workspace").hidden||graph.raw||graph.active!=="frag"||!$("node-previews-toggle").checked){nodePreviews?.pause();return}
  const targets=[...document.querySelectorAll(".node-preview[open] .node-thumbnail")].slice(0,64).map(c=>({id:c.dataset.nodeId,port:c.dataset.port,mode:c.dataset.mode,canvas:c}));
  if(!targets.length){nodePreviews?.pause();return}
  if(!nodePreviews)nodePreviews=createNodePreviews($("node-preview-status"));
@@ -182,3 +183,6 @@ function updateNodePreviews(){
 $("node-previews-toggle").onchange=updateNodePreviews;
 
 const designer=installDesigner({getFiles:()=>window.uslProject.files(),library:libraryNodes,save(path,source){const defs=discoverNodes(path,source);window.uslProject.put(path,source);commit(()=>migratePorts(path,defs));updatePalette();status("Validated and saved "+path)}});
+
+window.addEventListener("usl:import-graph",async e=>{try{const next=await importSourceGraph(e.detail.source,e.detail.path,window.uslProject.files());if(!confirm("Open source in the graph workspace?"))return;tab(true);replaceGraph(next);status("Imported USL source graph")}catch(err){alert(err.message)}});
+$("graph-export-usl").onclick=async()=>{try{const source=await exportSourceGraph(graph);const url=URL.createObjectURL(new Blob([source],{type:"text/plain"}));const a=element("a");a.href=url;a.download="graph.usl";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){status(e.message)}};

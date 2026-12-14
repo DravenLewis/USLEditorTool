@@ -53,7 +53,7 @@ export function newGraph(){const a=makeNode("color","color",[35,75]),b=makeNode(
 export function activeFunction(graph){if(graph?.version!==2||graph.kind!=="usl_graph"||!Array.isArray(graph.functions)||!graph.functions.length)throw Error("Invalid USL graph document");const fn=graph.functions.find(f=>f.name===graph.active);if(!fn||!Array.isArray(fn.nodes))throw Error("Invalid active graph function");return fn}
 const nodeMap=fn=>new Map(fn.nodes.map(n=>[n.id,n]));
 export function outputType(n,port){return n.outputs?.find(o=>o.name===port)?.type}
-function compatible(a,b){return a===b||a!==undefined&&["float","int","uint"].includes(a)&&["float","int","uint"].includes(b)}
+function compatible(a,b){return a===b||a==="auto"||b==="auto"||a!==undefined&&["float","int","uint"].includes(a)&&["float","int","uint"].includes(b)}
 export function addInput(graph,item){const m=metadata(graph);if(m.inputs.length>=64||!identifier(item.id)||m.inputs.some(i=>i.id===item.id)||!inputTypes.includes(item.type))throw Error("Invalid or duplicate material input");m.inputs.push(clone(item));try{validate(graph)}catch(e){m.inputs.pop();throw e}}
 export function setSurface(graph,kind,custom=null){const f=graph.functions.find(x=>x.name==="frag");if(!f)throw Error("Material has no fragment graph");const node=f.nodes.find(n=>n.op==="return"&&f.sequence.includes(n.id))||f.nodes.find(n=>n.op==="return");if(!node)throw Error("Missing output node");const def=custom||surfaces[kind];if(!def)throw Error("Unknown surface");const old=new Map(node.input_ports.map((p,i)=>[p.name.toLowerCase()+":"+p.type,node.inputs[i]]));node.title=def.title;node.input_ports=clone(def.input_ports);node.inputs=node.input_ports.map(p=>old.get(p.name.toLowerCase()+":"+p.type)||null);if(def.function)node.function=def.function;else delete node.function;if(def.module)node.module=def.module;else delete node.module;metadata(graph).meta.domain=kind==="principled_bsdf"||def.domain==="pbr"?"pbr":"unlit"}
 export function validate(graph){
@@ -81,7 +81,7 @@ export function validate(graph){
  const done=new Set(),visiting=new Set();function visit(n){if(done.has(n.id))return;if(visiting.has(n.id))throw Error("Graph connection would create a cycle");visiting.add(n.id);for(const r of n.inputs)if(r)visit(map.get(r[0]));visiting.delete(n.id);done.add(n.id)}for(const n of fn.nodes)visit(n);
  if(fn.sequence.some(id=>!map.has(id)))throw Error("Missing statement node");
  }
- if(!graph.functions.some(f=>f.name==="frag"))throw Error("Material requires a fragment function");return activeFunction(graph)
+ if(!graph.raw&&!graph.functions.some(f=>f.name==="frag"))throw Error("Material requires a fragment function");return activeFunction(graph)
 }
 export function connect(graph,source,destination,slot,port="value"){const fn=activeFunction(graph),n=nodeMap(fn).get(destination);if(!n||!Number.isInteger(slot)||slot<0||slot>=n.inputs.length)throw Error("Invalid input socket");const old=n.inputs[slot];n.inputs[slot]=[source,port];try{validate(graph)}catch(e){n.inputs[slot]=old;throw e}}
 function expression(text){if(typeof text!=="string"||!text.trim()||/[\r\n;{}#]/.test(text))throw Error("Expected a single USL expression");return text.trim()}
@@ -122,12 +122,12 @@ export function generate(graph,{preview=false,nodePreview=null,nodePreviews=null
  else if(n.op==="index")value=args[0]+"["+args[1]+"]";
  else if(n.op==="reroute")value=args[0];
  else if(n.op==="expression"){value=expression(n.expression);for(let i=0;i<(n.variables||[]).length;i++){if(!identifier(n.variables[i]))throw Error("Invalid expression variable");value=value.replace(new RegExp("\\b"+n.variables[i]+"\\b","g"),()=>args[i])}}
- else if(n.op==="assign"){if(!identifier(n.name))throw Error("Invalid assignment");lines.push("    "+n.name+" = "+args[0]);value=n.name}
+ else if(n.op==="assign"){if(!identifier(n.name))throw Error("Invalid assignment");lines.push("    "+n.name+(n.annotation?": "+n.annotation:"")+" = "+args[0]);value=n.name}
  else if(n.op==="code"){for(let i=0;i<(n.variables||[]).length;i++){if(!identifier(n.variables[i]))throw Error("Invalid source variable");lines.push("    "+n.variables[i]+" = "+args[i])}for(const l of String(n.code||"").split("\n"))lines.push("    "+l);for(const p of n.outputs){if(!identifier(p.name))throw Error("Invalid source output");symbols.set(n.id+"."+p.name,p.name)}emitted.set(n.id,true);return}
  else if(n.op==="return"){lines.push("    return"+(n.function?" "+call():args.length?" "+args[0]:""));emitted.set(n.id,true);return}
  if(value===undefined)throw Error("Unknown graph expression");
- const name="node_"+emitted.size;const inline=["texture2D","sampler"].includes(n.type)||n.type.includes("[");
- if(n.type==="void")lines.push("    "+value);else if(!inline)lines.push("    "+name+": "+(n.type.includes("::")?n.type:n.module&&!modulePath(n.module).startsWith("builtin/")&&n.outputs.some(p=>p.field)?(n.function.includes("::")?n.function.split("::")[0]:aliasFor(modulePath(n.module)))+"::"+n.type:n.type)+" = "+value);
+ const name="node_"+emitted.size;const inline=["texture2D","sampler"].includes(n.type)||n.type.includes("[")||(graph.raw&&["reference","parameter","assign"].includes(n.op));
+ if(n.type==="void")lines.push("    "+value);else if(!inline)lines.push("    "+name+(n.type==="auto"?"":": "+(n.type.includes("::")?n.type:n.module&&!modulePath(n.module).startsWith("builtin/")&&n.outputs.some(p=>p.field)?(n.function.includes("::")?n.function.split("::")[0]:aliasFor(modulePath(n.module)))+"::"+n.type:n.type))+" = "+value);
  for(const p of n.outputs){if(p.field&&!identifier(p.field))throw Error("Invalid output field");symbols.set(n.id+"."+p.name,(inline?value:name)+(p.field?"."+p.field:""))}
  emitted.set(n.id,true)
  }
@@ -142,8 +142,8 @@ export function generate(graph,{preview=false,nodePreview=null,nodePreviews=null
  }
  else for(const key of fn.sequence)emit(map.get(key));
  if(!lines.length)lines.push("    return"+(fn.return_type==="None"||fn.return_type==="void"?"":" "+defaultValue(fn.return_type||"vec4")));
- const sig=fn.name==="frag"?"def frag(input: Pixel) -> vec4:":fn.signature;
- if(typeof sig!=="string"||/[\r\n]/.test(sig)||!sig.startsWith("def "))throw Error("Invalid graph function signature");
+ const sig=fn.name==="frag"&&!graph.raw?"def frag(input: Pixel) -> vec4:":fn.signature;
+ if(typeof sig!=="string"||(!graph.raw&&/[\r\n]/.test(sig))||!sig.startsWith("def "))throw Error("Invalid graph function signature");
  chunks.push((fn.decorators?fn.decorators+"\n":"")+sig+"\n"+lines.join("\n"))
  }
  const imports=new Map();for(const {alias,path} of modules.values()){const key=alias||"@"+path;imports.set(key,path)}
@@ -153,7 +153,7 @@ export function generate(graph,{preview=false,nodePreview=null,nodePreviews=null
  const finalModules=new Map();for(const {alias,path} of modules.values()){if(!alias&&pathsWithAlias.has(path))continue;finalModules.set(alias||"@"+path,path)}
   // Map permits only one empty key; keep all unaliased imports individually.
  const headerModules=[...finalModules].map(([alias,path])=>[alias.startsWith("@")?"":alias,path]);
- return declarationHeader(graph,headerModules,preview)+chunks.join("\n\n")+"\n"
+ return (graph.raw?graph.header.trimEnd()+"\n\n":declarationHeader(graph,headerModules,preview))+chunks.join("\n\n")+"\n"
 }
-export function toMaterial(graph){validate(graph);const m=metadata(graph),g=clone(graph);delete g.material;const deps=clone(m.usl);for(const fn of graph.functions)for(const n of fn.nodes){const path=n.module||(n.function&&["principled_bsdf","unlit_surface"].includes(n.function)?BUILTIN_OUTPUTS:null);if(path&&!deps.some(d=>modulePath(d.path)===modulePath(path)))deps.push({path})}return {format:"ignis.material",version:1,meta:clone(m.meta),images:clone(m.images),inputs:clone(m.inputs),usl:deps,graph:g}}
+export function toMaterial(graph){validate(graph);if(graph.raw)throw Error("Raw shader graphs export as USL, not .material documents");const m=metadata(graph),g=clone(graph);delete g.material;const deps=clone(m.usl);for(const fn of graph.functions)for(const n of fn.nodes){const path=n.module||(n.function&&["principled_bsdf","unlit_surface"].includes(n.function)?BUILTIN_OUTPUTS:null);if(path&&!deps.some(d=>modulePath(d.path)===modulePath(path)))deps.push({path})}return {format:"ignis.material",version:1,meta:clone(m.meta),images:clone(m.images),inputs:clone(m.inputs),usl:deps,graph:g}}
 export function fromMaterial(doc){if(doc?.format!=="ignis.material"||doc.version!==1||!doc.graph)throw Error("Expected ignis.material version 1");const graph=clone(doc.graph);graph.material={meta:clone(doc.meta||{name:"Material",domain:"unlit"}),images:clone(doc.images||[]),inputs:clone(doc.inputs||[]),usl:clone(doc.usl||[])};validate(graph);return graph}

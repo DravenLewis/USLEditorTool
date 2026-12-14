@@ -28,6 +28,7 @@ try:
             expect(page.locator("#output")).to_contain_text("SV_Target0")
             page.locator("#code-preview-run").click()
             expect(page.locator("#code-preview-status")).to_have_text("Compiled USL shader ready", timeout=30000)
+            page.wait_for_function("""() => {const c=document.getElementById("code-preview"),gl=c.getContext("webgl2"),p=new Uint8Array(4);gl.readPixels(160,160,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return p[2]>p[0]+20}""", timeout=30000)
         expect(page.locator("#highlight .tok-keyword").first).to_have_text("shader")
         expect(page.locator("#line-numbers")).to_contain_text("1")
         expect(page.locator("#outline")).to_contain_text("frag")

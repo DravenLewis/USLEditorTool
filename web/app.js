@@ -49,3 +49,7 @@ window.addEventListener("usl:generated",event=>{
     if(event.detail.compile&&ready&&!busy)$("compile").click();
     else if(event.detail.compile)$("diagnostics").textContent="Compiler is not ready. Use Compile when it becomes available.";
 });
+
+$("source-to-graph").onclick=()=>window.dispatchEvent(new CustomEvent("usl:import-graph",{detail:{source:files[active],path:active}}));
+$("source-download").onclick=()=>{const a=document.createElement("a"),url=URL.createObjectURL(new Blob([files[active]],{type:"text/plain"}));a.href=url;a.download=active.split("/").at(-1);a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$("source-upload-button").onclick=()=>$("source-upload").click();$("source-upload").onchange=async e=>{try{for(const file of e.target.files){if(!validPath(file.name))throw Error("Invalid USL file name");if(Object.hasOwn(files,file.name)&&!confirm("Replace "+file.name+"?"))continue;files[file.name]=await file.text();active=entry=file.name}refresh()}catch(err){alert(err.message)}finally{e.target.value=""}};

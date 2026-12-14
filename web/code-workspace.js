@@ -26,7 +26,9 @@ export function installCodeEditor({getFiles,getActive,open,compile,preview}){
  source.addEventListener("keydown",e=>{
    if((e.ctrlKey||e.metaKey)&&e.code==="Space"){e.preventDefault();show(true);return}
    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="f"){e.preventDefault();$("find-toggle").click();return}
-   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();return}
+   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();$("source-download").click();return}
+   if((e.ctrlKey||e.metaKey)&&e.key==="/"){e.preventDefault();const a=source.selectionStart,b=source.selectionEnd,start=source.value.lastIndexOf("\n",a-1)+1,end=source.value.indexOf("\n",b),stop=end<0?source.value.length:end,lines=source.value.slice(start,stop).split("\n"),remove=lines.every(l=>!l.trim()||/^\s*#/.test(l));change(start,stop,lines.map(l=>remove?l.replace(/^(\s*)# ?/,"$1"):l.replace(/^(\s*)/,"$1# ")).join("\n"));hide();return}
+   if(e.key==="F12"){e.preventDefault();const {row,col}=position(),{models}=projectModels(getFiles(),getActive()),line=models[0].source[row]||"",m=[...line.matchAll(/\w+/g)].find(m=>col>=m.index&&col<=m.index+m[0].length);const s=m?symbolAt(models,row,m.index,m[0]):null;if(s?.file&&Object.hasOwn(getFiles(),s.file))jump(s.file,s.line,s.column);return}
    if(e.key==="F7"||e.key==="F5"){e.preventDefault();hide();if(e.key==="F5"&&preview)preview();else compile();return}
    if(!popup.hidden){if(e.key==="Escape"){e.preventDefault();hide();return}if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();index=(index+(e.key==="ArrowDown"?1:-1)+items.length)%items.length;list();return}if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();accept();return}}
    const a=source.selectionStart,b=source.selectionEnd;
