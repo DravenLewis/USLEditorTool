@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><title>USL graph tests</title><pre id="result">running</pre><script type="module">
+import {newGraph,activeFunction,makeNode,connect,generate,toMaterial,fromMaterial} from "../graph-model.js";
+const assert=(condition,msg)=>{if(!condition)throw Error(msg)};
+function rejects(fn){let rejected=false;try{fn()}catch{rejected=true}assert(rejected,"expected rejection")}
+try{const graph=newGraph(),f=activeFunction(graph);assert(generate(graph).includes("vec4(POSITION)"),"new semantics");f.nodes.push(makeNode("scale","scale",[0,0]),makeNode("scalar","factor",[0,0]),makeNode("multiply","multiply",[0,0]));connect(graph,"color","scale",0);connect(graph,"factor","scale",1);connect(graph,"scale","material_output",0);assert(generate(graph).includes("node_0 * node_1"),"generated expression");rejects(()=>connect(graph,"factor","material_output",0));connect(graph,"scale","multiply",0);rejects(()=>connect(graph,"multiply","scale",0));assert(generate(fromMaterial(toMaterial(graph)))===generate(graph),"round trip");document.getElementById("result").textContent="PASS"}catch(e){document.getElementById("result").textContent="FAIL: "+e.message;throw e}
+</script>

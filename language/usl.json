@@ -1,29 +1,99 @@
 {
   "Textured shader": {
-    "prefix": "usl-shader", "description": "Complete vertex/fragment shader with a texture and separate sampler",
+    "prefix": "usl-shader",
+    "description": "Complete vertex/fragment shader with a texture and separate sampler",
     "body": [
-      "shader ${1:Textured}", "", "uniform Draw(binding=0):", "    transform: mat4", "    tint: vec4", "",
-      "texture2D imageTexture(binding=1)", "sampler imageSampler(binding=2)", "",
-      "class Vertex:", "    position: vec3 @location(0)", "    uv: vec2 @location(1)", "",
-      "class Pixel:", "    position: vec4 @position", "    uv: vec2 @location(0)", "",
-      "def vert(input: Vertex) -> Pixel:", "    return Pixel(Draw.transform @ vec4(input.position, 1.0), input.uv)", "",
-      "def frag(input: Pixel) -> vec4:", "    return sample(imageTexture, imageSampler, input.uv) * Draw.tint", "$0"
+      "shader ${1:Textured}",
+      "",
+      "uniform Draw(BINDING_0):",
+      "    transform: mat4",
+      "    tint: vec4",
+      "",
+      "input<Texture2D> imageTexture(BINDING_1)",
+      "input<Sampler> imageSampler(BINDING_2)",
+      "",
+      "class Vertex:",
+      "    position: vec3(LOCATION_0)",
+      "    uv: vec2(LOCATION_1)",
+      "",
+      "class Pixel:",
+      "    position: vec4(POSITION)",
+      "    uv: vec2(LOCATION_0)",
+      "",
+      "def vert(input: Vertex) -> Pixel:",
+      "    return Pixel(Draw.transform @ vec4(input.position, 1.0), input.uv)",
+      "",
+      "def frag(input: Pixel) -> vec4:",
+      "    return sample(imageTexture, imageSampler, input.uv) * Draw.tint",
+      "$0"
     ]
   },
   "Helper module": {
-    "prefix": "usl-module", "description": "Reusable module imported by other .usl files",
-    "body": ["module ${1:ColorHelpers}", "", "def ${2:tint_color}(value: vec4, color: vec4) -> vec4:", "    return value * color", "$0"]
+    "prefix": "usl-module",
+    "description": "Reusable module imported by other .usl files",
+    "body": [
+      "module ${1:ColorHelpers}",
+      "",
+      "def ${2:tint_color}(value: vec4, color: vec4) -> vec4:",
+      "    return value * color",
+      "$0"
+    ]
   },
   "Value class": {
-    "prefix": "usl-class", "description": "GPU value class with a read-only self method",
-    "body": ["class ${1:Tint}:", "    color: vec4", "", "    def apply(self, value: vec4) -> vec4:", "        return value * self.color", "$0"]
+    "prefix": "usl-class",
+    "description": "GPU value class with a read-only self method",
+    "body": [
+      "class ${1:Tint}:",
+      "    color: vec4",
+      "",
+      "    def apply(self, value: vec4) -> vec4:",
+      "        return value * self.color",
+      "$0"
+    ]
   },
-  "Uniform block": { "prefix": "usl-uniform", "body": ["uniform ${1:Scene}(binding=${2:0}):", "    ${3:viewProjection}: ${4:mat4}", "    $0"] },
-  "Texture and sampler": { "prefix": "usl-texture", "body": ["texture2D ${1:surface}(binding=${2:1})", "sampler ${1}Sampler(binding=${3:2})", "$0"] },
-  "Counted loop": { "prefix": "usl-for", "body": ["for ${1:i} in range(${2:4}):", "    $0"] },
-  "Function": { "prefix": "usl-def", "body": ["def ${1:shade}(${2:value}: ${3:vec4}) -> ${4:vec4}:", "    return ${2}", "$0"] },
+  "Uniform block": {
+    "prefix": "usl-uniform",
+    "body": [
+      "uniform ${1:Scene}(BINDING_${2:0}):",
+      "    ${3:viewProjection}: ${4:mat4}",
+      "    $0"
+    ]
+  },
+  "Texture and sampler": {
+    "prefix": "usl-texture",
+    "body": [
+      "input<Texture2D> ${1:surface}(BINDING_${2:1})",
+      "input<Sampler> ${1}Sampler(BINDING_${3:2})",
+      "$0"
+    ]
+  },
+  "Counted loop": {
+    "prefix": "usl-for",
+    "body": [
+      "for ${1:i} in range(${2:4}):",
+      "    $0"
+    ]
+  },
+  "Function": {
+    "prefix": "usl-def",
+    "body": [
+      "def ${1:shade}(${2:value}: ${3:vec4}) -> ${4:vec4}:",
+      "    return ${2}",
+      "$0"
+    ]
+  },
   "Compute shader": {
-    "prefix": "usl-compute", "description": "USL compute shader with a writable storage buffer",
-    "body": ["shader ${1:Compute}", "", "rwstorage<vec4> values(binding=0)", "", "@workgroup(${2:8}, ${3:8}, 1)", "def compute(id: uvec3 @global_id):", "    values[id.x] = vec4(1.0)", "$0"]
+    "prefix": "usl-compute",
+    "description": "USL compute shader with a writable storage buffer",
+    "body": [
+      "shader ${1:Compute}",
+      "",
+      "buffer<vec4> values(BINDING_0)",
+      "",
+      "workgroup(${2:8}, ${3:8}, 1)",
+      "def compute(id: uvec3(GLOBAL_ID)):",
+      "    values[id.x] = vec4(1.0)",
+      "$0"
+    ]
   }
 }

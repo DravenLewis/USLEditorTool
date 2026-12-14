@@ -1,0 +1,61 @@
+shader LanguageCoverage
+import "common/color.usl"
+
+uniform Settings(BINDING_0):
+    transform: mat4
+    tint: vec4
+    weights: float[4]
+
+input<Texture2D> image(BINDING_1)
+input<Sampler> imageSampler(BINDING_2)
+input<vec4[]> palette(BINDING_3)
+buffer<vec4[]> values(BINDING_4)
+
+class Vertex:
+    position: vec3(LOCATION_0)
+    uv: vec2(LOCATION_1)
+
+class Pixel:
+    position: vec4(POSITION)
+    uv: vec2(LOCATION_0)
+
+class Outputs:
+    color: vec4(TARGET_0)
+    auxiliary: vec4(TARGET_1)
+
+def shade(color: vec4, amount: float) -> vec4:
+    result = vec4(0.0)
+    for i in range(3):
+        if i == 1:
+            continue
+        result += color * amount
+    count = 0
+    while count < 2:
+        result *= 0.5
+        count += 1
+    if amount > 0.8 and not False:
+        return color
+    elif amount < 0.0:
+        return vec4(0.0)
+    else:
+        return mix(result, color, clamp(amount, 0.0, 1.0))
+
+def vert(input: Vertex) -> Pixel:
+    identity = mat4(1.0)
+    return Pixel(
+        Settings.transform @ identity @ vec4(input.position, 1.0),
+        input.uv
+    )
+
+def frag(input: Pixel) -> Outputs:
+    color = sample(image, imageSampler, input.uv)
+    if color.a < 0.01:
+        discard
+    color = shade(tint_color(color, Settings.tint), Settings.weights[0])
+    return Outputs(color, palette[0])
+
+workgroup(8, 4, 1)
+def compute(id: uvec3(GLOBAL_ID)):
+    index = (id.x << 1) | (id.y & 1)
+    if index < 16:
+        values[index] = shade(palette[index % 4], 0.5)

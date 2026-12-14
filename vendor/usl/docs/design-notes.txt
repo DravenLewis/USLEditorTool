@@ -1,0 +1,10 @@
+Universal Shader Language
+
+A New shader language that can cross compile into HLSL, GLSL, and other ShaderLanguages via engine modules,
+(can do .dll / .so / .dylib files where we can add new engines for compilation, so for example we can have EngineDirect.dll for HLSL, or EngineKronos.dll for GLSL/Vulkan)
+
+Beginner friendly language for shader writing, then can be extended to a NodeBased Graph Shader Maker that can
+Graphic Shaders that compile into USL that then can become GLSL / HLSL. we can have a stand alone appication that provides a renderer as part of tools, and then have it built into the Editor duing the editor phase.
+
+Implementation: see README.md for the Python-style language, module/import syntax,
+standalone build, compiler API, backend plugin ABI and current integration limits.

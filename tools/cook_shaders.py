@@ -26,7 +26,7 @@ def cook(source, output, uslc):
     output.parent.mkdir(parents=True, exist_ok=True)
     # Resolve with the actual parser before accepting a cache hit, including transitive imports.
     declaration_path = Path(f'{output}.usl.json')
-    run(uslc, source, '--check', '--reflection', declaration_path)
+    run(uslc, source, '--allow-deprecated', '--check', '--reflection', declaration_path)
     declarations = json.loads(declaration_path.read_text())
     dependencies = [(path, digest(Path(path))) for path in declarations['dependencies']]
     key = hashlib.sha256(('v3' + json.dumps(dependencies) + digest(uslc) + digest(dxc) + digest(cross) + digest(Path(__file__))).encode()).hexdigest()
@@ -40,7 +40,7 @@ def cook(source, output, uslc):
     for stage in stages:
         profile = {'vert':'vs_6_0', 'frag':'ps_6_0', 'compute':'cs_6_0'}[stage]
         hlsl = Path(f'{output}.{stage}.hlsl')
-        run(uslc, source, '--stage', stage, '-o', hlsl, '--reflection', f'{output}.usl.json')
+        run(uslc, source, '--allow-deprecated', '--stage', stage, '-o', hlsl, '--reflection', f'{output}.usl.json')
         common = [dxc, hlsl, '-E','main','-T',profile,'-Ges','-O3','-Zpc']
         run(*common,'-Fo',f'{output}.{stage}.dxil')
         vulkan = ['-spirv','-fspv-target-env=vulkan1.1']
