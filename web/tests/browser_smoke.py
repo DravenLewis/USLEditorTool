@@ -54,6 +54,10 @@ try:
             assert pixel[2] > pixel[0] + 20, pixel
         else:
             expect(page.locator("#preview-status")).to_contain_text("Compiler unavailable")
+        page.locator(".graph-node[data-node-id=color] .node-preview summary").click()
+        if args.wasm:
+            expect(page.locator("#node-preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
+            assert page.locator(".node-thumbnail").first.evaluate("""c=>{const p=c.getContext("2d").getImageData(48,48,1,1).data;return p[2]>p[0]+20}""")
         page.locator("#graph-zoom-in").click()
         expect(page.locator("#graph-zoom-label")).to_have_text("120%")
         page.locator("#graph-zoom-out").click()

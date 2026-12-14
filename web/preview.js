@@ -128,7 +128,7 @@ void main(){gl_Position=vec4(position.xy,0.,1.);usl_vary_0=uv;usl_vary_1=vec4(1.
   }
   for(const b of current.textures){gl.activeTexture(gl.TEXTURE0+b.unit);gl.bindTexture(gl.TEXTURE_2D,b.texture);gl.uniform1i(uniform(b.name),b.unit)}
   gl.drawArrays(gl.TRIANGLES,0,count);config.onDraw?.(canvas);
-  if(!paused&&current.animate&&current.material.inputs.some(i=>i.semantic==="time")&&canvas.offsetParent!==null)frame=requestAnimationFrame(draw);
+  if(!paused&&current.animate&&current.material.inputs.some(i=>i.semantic==="time")&&(config.flat||canvas.offsetParent!==null))frame=requestAnimationFrame(draw);
  }
  function assetKey(m){return JSON.stringify(m.images.map(i=>[i.id,i.path,i.color_space]))}
  async function updateAssets(force=false){
