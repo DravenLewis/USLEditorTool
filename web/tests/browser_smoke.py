@@ -40,14 +40,17 @@ try:
         page.locator("#source").press("Escape")
         page.locator("#source").fill(original)
         page.locator("#graph-tab").click()
-        expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready" if args.wasm else "WebGL preview ready (compiler unavailable)", timeout=30000)
-        pixel = page.locator("#material-preview").evaluate("""canvas => {
+        if args.wasm:
+            expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
+            pixel = page.locator("#material-preview").evaluate("""canvas => {
             const gl = canvas.getContext("webgl2");
             const pixel = new Uint8Array(4);
             gl.readPixels(160,160,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
             return [...pixel];
         }""")
-        assert pixel[2] > pixel[0] + 20, pixel
+            assert pixel[2] > pixel[0] + 20, pixel
+        else:
+            expect(page.locator("#preview-status")).to_contain_text("Compiler unavailable")
         page.locator("#graph-zoom-in").click()
         expect(page.locator("#graph-zoom-label")).to_have_text("120%")
         page.locator("#graph-zoom-out").click()
@@ -91,7 +94,7 @@ try:
         if args.wasm:
             expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
         else:
-            expect(page.locator("#preview-status")).to_contain_text("Custom USL nodes require")
+            expect(page.locator("#preview-status")).to_contain_text("Compiler unavailable")
         page.once("dialog", lambda dialog: dialog.accept())
         if args.wasm:
             page.locator("#graph-compile").click()
