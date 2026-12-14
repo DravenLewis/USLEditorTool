@@ -187,11 +187,20 @@ try:
         cdp = mobile.new_cdp_session(phone)
         before = int(phone.locator("#graph-zoom-label").inner_text().rstrip("%"))
         a, b = blank
+        phone.evaluate("""() => {
+          window.touchTrace=[];
+          for(const type of ["touchstart","touchmove","touchend","touchcancel","pointerdown","pointercancel"])
+            document.addEventListener(type,e=>window.touchTrace.push({type,target:e.target.id,cls:String(e.target.className),touches:[...(e.touches||[])].map(t=>[t.identifier,t.clientX,t.clientY]),zoom:document.getElementById("graph-zoom-label").textContent}),true);
+        }""")
+        cdp.send("Input.dispatchTouchEvent", {"type":"touchStart","touchPoints":[dict(a,id=1)]})
         cdp.send("Input.dispatchTouchEvent", {"type":"touchStart","touchPoints":[dict(a,id=1),dict(b,id=2)]})
         for delta in (8, 16, 24, 32):
             cdp.send("Input.dispatchTouchEvent", {"type":"touchMove","touchPoints":[{"x":a["x"]-delta,"y":a["y"],"id":1},{"x":b["x"]+delta,"y":b["y"],"id":2}]})
         cdp.send("Input.dispatchTouchEvent", {"type":"touchEnd","touchPoints":[]})
-        phone.wait_for_function("(old) => parseInt(document.getElementById('graph-zoom-label').textContent) > old", arg=before, timeout=5000)
+        try:
+            phone.wait_for_function("(old) => parseInt(document.getElementById('graph-zoom-label').textContent) > old", arg=before, timeout=5000)
+        finally:
+            print("Touch trace", phone.evaluate("window.touchTrace"), "errors", phone_errors, "points", blank, "before", before, "after", phone.locator("#graph-zoom-label").inner_text())
         phone.locator("#graph-zoom-in").tap()
         phone.locator(".graph-node").filter(has=phone.get_by_text("Scale Color", exact=True)).locator(".node-title").tap()
         phone.locator('#mobile-panes [data-pane="inspector"]').tap()
