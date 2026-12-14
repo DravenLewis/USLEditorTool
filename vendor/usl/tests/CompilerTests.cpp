@@ -38,6 +38,13 @@ vec4 frag(Pixel input) {return sample(image,imageSampler,input.uv)*Draw.tint*bri
         require(fragment.find(".Sample(") != std::string::npos &&
                     fragment.find("SV_Target0") != std::string::npos,
                 "Sampling/fragment lowering failed");
+        auto glv = compiler.glsl(module, usl::Stage::Vertex);
+        auto glf = compiler.glsl(module, usl::Stage::Fragment);
+        require(glv.starts_with("#version 300 es") && glv.find("gl_Position") != std::string::npos &&
+                glv.find("out vec2 usl_vary_0") != std::string::npos, "GLSL vertex interface");
+        require(glf.find("uniform highp sampler2D usl_tex_1_2") != std::string::npos &&
+                glf.find("texture(usl_tex_1_2") != std::string::npos &&
+                glf.find("usl_target_0") != std::string::npos, "GLSL fragment sampling");
         require(module.reflectionJSON().find("\"binding\":2") != std::string::npos, "Reflection missing");
         rejects([&] { compiler.parse("/* unterminated", "bad.usl"); }, "Unterminated");
         auto unknown = valid;
@@ -90,6 +97,7 @@ def frag(p: Pixel) -> vec4:
                 optimized.find("unused(") == std::string::npos &&
                 optimized.find(".Sample(") != std::string::npos,
                 "Stage reachability failed");
+        rejects([&] { strict.glsl(modern, usl::Stage::Fragment); }, "storage buffers");
         auto modernCompute = strict.parse(R"(shader Compute
 buffer<vec4> values(BINDING_0)
 workgroup(8, 1, 1)
@@ -98,6 +106,7 @@ def compute(id: uvec3(GLOBAL_ID)):
 )");
         require(strict.hlsl(modernCompute, usl::Stage::Compute).find("SV_DispatchThreadID") != std::string::npos,
                 "Modern compute semantic failed");
+        rejects([&] { strict.glsl(modernCompute, usl::Stage::Compute); }, "compute shaders");
         auto target = strict.parse(R"(shader Targets
 class Pixel:
     position: vec4(POSITION)

@@ -1814,4 +1814,6 @@ std::string Compiler::hlsl(const Module& module, Stage stage) const {
     out += f.name + "(" + f.params[0].name + "); }\n";
     return out;
 }
+// Shares the checked and linked AST with the HLSL emitter.
+#include "GLSLEmitter.inl"
 } // namespace usl
