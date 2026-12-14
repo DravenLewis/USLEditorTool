@@ -42,7 +42,7 @@ vec4 saturate(vec4 x){return clamp(x,0.,1.);}
 vec4 material(){
 `;
 const fragTail=`\n}
-void main(){vec4 c=material();float light=lit?(.24+.76*max(0.,dot(normalize(vNormal),normalize(vec3(-.5,.8,1.)))):1.;outColor=vec4(clamp(c.rgb*light,0.,1.),clamp(c.a,0.,1.));}`;
+void main(){vec4 c=material();float light=lit?(.24+.76*max(0.,dot(normalize(vNormal),normalize(vec3(-.5,.8,1.))))):1.;outColor=vec4(clamp(c.rgb*light,0.,1.),clamp(c.a,0.,1.));}`;
 function geometry(name){
  const data=[],put=(p,n,uv)=>data.push(...p,...n,...uv);
  if(name==="Sphere"){

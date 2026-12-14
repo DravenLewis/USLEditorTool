@@ -77,6 +77,20 @@ try:
             page.locator("#legacy").check()
             page.locator("#compile").click()
             expect(page.locator("#status")).to_have_text("Compilation successful", timeout=30000)
+        page.locator("#graph-tab").click()
+        page.get_by_role("button", name="Tint Strength", exact=True).click()
+        page.get_by_role("button", name="Output Tint Strength", exact=True).click()
+        page.get_by_role("button", name="Material Output input Color", exact=True).click()
+        expect(page.locator("#preview-status")).to_contain_text("Custom USL nodes require")
+        page.once("dialog", lambda dialog: dialog.accept())
+        if args.wasm:
+            page.locator("#legacy").uncheck()
+            page.locator("#graph-compile").click()
+            expect(page.locator("#status")).to_have_text("Compilation successful", timeout=30000)
+            expect(page.locator("#output")).to_contain_text("SV_Target0")
+        else:
+            page.locator("#graph-generate").click()
+        expect(page.locator("#source")).to_have_value(__import__("re").compile(r'(?s).*import "custom/tint.usl" as Node_custom_tint_usl.*'))
         print("Browser smoke tests passed" + (" with real WASM compiler" if args.wasm else " (graph only)"))
         browser.close()
 finally:
