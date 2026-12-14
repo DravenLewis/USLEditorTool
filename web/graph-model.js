@@ -100,12 +100,12 @@ function declarationHeader(graph,modules,preview=false){const m=metadata(graph),
  if(!preview&&!graph.functions.some(f=>f.name==="vert"))lines.push("def vert(input: Vertex) -> Pixel:","    return Pixel(Draw.transform @ vec4(input.position, 1.0), input.uv, input.color * Draw.tint, input.normal, input.position)");
  return lines.join("\n")+"\n\n"
 }
-export function generate(graph,{preview=false,nodePreview=null}={}){
+export function generate(graph,{preview=false,nodePreview=null,nodePreviews=null}={}){
  validate(graph);const m=metadata(graph),modules=new Map();
  function importModule(path,alias=""){if(!validPath(path))throw Error("Invalid node module path "+path);const k=alias||"@"+path;if(modules.has(k)&&modules.get(k).path!==path)throw Error("Conflicting module aliases");modules.set(k,{alias,path})}
  for(const dep of m.usl){const path=modulePath(dep.path);if(validPath(path))importModule(path)}
  const chunks=[];
- for(const fn of graph.functions){const map=nodeMap(fn),lines=[],emitted=new Map(),symbols=new Map();const isPreview=nodePreview&&fn.name==="frag";
+ for(const fn of graph.functions){const map=nodeMap(fn),lines=[],emitted=new Map(),symbols=new Map();const isPreview=(nodePreview||nodePreviews?.length)&&fn.name==="frag";
  function emit(n){
  if(emitted.has(n.id))return;const args=n.inputs.map((r,i)=>{const p=n.input_ports[i];if(r){emit(map.get(r[0]));let v=symbols.get(r[0]+"."+r[1]);if(v===undefined)throw Error("Missing emitted output "+r.join("."));const t=outputType(map.get(r[0]),r[1]);return t!==p.type&&compatible(t,p.type)?p.type+"("+v+")":v}return expression(p.default)});
  let value;
@@ -131,7 +131,15 @@ export function generate(graph,{preview=false,nodePreview=null}={}){
  for(const p of n.outputs){if(p.field&&!identifier(p.field))throw Error("Invalid output field");symbols.set(n.id+"."+p.name,(inline?value:name)+(p.field?"."+p.field:""))}
  emitted.set(n.id,true)
  }
- if(isPreview){const n=map.get(nodePreview.id);if(!n)throw Error("Missing preview node");emit(n);const p=n.outputs.find(p=>p.name===nodePreview.port);if(!p)throw Error("Missing preview port");const v=symbols.get(n.id+"."+p.name);let color=p.type==="vec4"?v:p.type==="vec3"?"vec4("+v+", 1.0)":p.type==="vec2"?"vec4("+v+", 0.0, 1.0)":"vec4(vec3(float("+v+")), 1.0)";lines.push("    return "+color)}
+ if(isPreview){
+ const targets=nodePreviews?.length?nodePreviews:[nodePreview],cols=Math.ceil(Math.sqrt(targets.length)),rows=Math.ceil(targets.length/cols);
+ if(targets.length>1){lines.push("    cell: int = int(floor(input.uv.x * "+cols+".0)) + int(floor(input.uv.y * "+rows+".0)) * "+cols);lines.push("    input.uv = fract(input.uv * vec2("+cols+".0, "+rows+".0))")}
+ for(const [i,target] of targets.entries()){const n=map.get(target.id);if(!n)throw Error("Missing preview node");const p=n.outputs.find(p=>p.name===target.port);if(!p)throw Error("Missing preview port");
+ const first=lines.length;emitted.clear();symbols.clear();emit(n);const v=symbols.get(n.id+"."+p.name);let color=p.type==="vec4"?v:p.type==="vec3"?"vec4("+v+", 1.0)":p.type==="vec2"?"vec4("+v+", 0.0, 1.0)":"vec4(vec3(float("+v+")), 1.0)";
+ if(target.mode==="normal")color="vec4(("+color+").xyz * 0.5 + vec3(0.5), 1.0)";else if(target.mode==="scalar")color="vec4(vec3(("+color+").x), 1.0)";
+ lines.push("    return "+color);if(targets.length>1){const block=lines.splice(first);lines.push("    if cell == "+i+":",...block.map(l=>"    "+l))}}
+ if(targets.length>1)lines.push("    return vec4(0.0)")
+ }
  else for(const key of fn.sequence)emit(map.get(key));
  if(!lines.length)lines.push("    return"+(fn.return_type==="None"||fn.return_type==="void"?"":" "+defaultValue(fn.return_type||"vec4")));
  const sig=fn.name==="frag"?"def frag(input: Pixel) -> vec4:":fn.signature;

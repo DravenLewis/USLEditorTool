@@ -63,7 +63,7 @@ async function meshData(name){
 }
 function loadImage(data){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("Could not decode image"));img.src=data})}
 const clone=x=>JSON.parse(JSON.stringify(x));
-export function createPreview(canvas,status,mesh,lit,reset){
+export function createPreview(canvas,status,mesh,lit,reset,config={}){
  let gl;try{gl=canvas.getContext("webgl2",{alpha:false,antialias:true,preserveDrawingBuffer:true})}catch{}
  const message=(text,error=false)=>{status.textContent=text;status.classList.toggle("error",error)};
  if(!gl){message("WebGL 2 is unavailable on this device",true);return {update(){},pause(){}}}
@@ -80,7 +80,12 @@ export function createPreview(canvas,status,mesh,lit,reset){
  function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
  function build(source){
   let vs,fs,p;try{
-   vs=shader(gl.VERTEX_SHADER,vertex);
+   vs=shader(gl.VERTEX_SHADER,config.flat?`#version 300 es
+precision highp float;
+layout(location=0) in vec3 position;
+layout(location=2) in vec2 uv;
+out vec2 usl_vary_0;out vec4 usl_vary_1;out vec3 usl_vary_2;out vec3 usl_vary_3;out vec3 studioNormal;
+void main(){gl_Position=vec4(position.xy,0.,1.);usl_vary_0=uv;usl_vary_1=vec4(1.);usl_vary_2=vec3(0.,0.,1.);usl_vary_3=position;studioNormal=usl_vary_2;}`:vertex);
    if(!/void main\(\)\s*\{/.test(source)||!source.includes("usl_target_0"))throw Error("Preview needs a fragment output at TARGET_0");
    fs=shader(gl.FRAGMENT_SHADER,source.replace(/void main\(\)\s*\{/,"void usl_material_main() {")+"\nin vec3 studioNormal; uniform bool studioLit;\nvoid main(){usl_material_main(); if(studioLit){float light=.24+.76*max(0.,dot(normalize(studioNormal),normalize(vec3(-.5,.8,1.))));usl_target_0.rgb*=light;}}");
    p=gl.createProgram();gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p
@@ -122,7 +127,7 @@ export function createPreview(canvas,status,mesh,lit,reset){
    if(item.type==="int")gl.uniform4iv(loc,new Int32Array(a));else if(item.type==="uint")gl.uniform4uiv(loc,new Uint32Array(a));else gl.uniform4fv(loc,new Float32Array(a))
   }
   for(const b of current.textures){gl.activeTexture(gl.TEXTURE0+b.unit);gl.bindTexture(gl.TEXTURE_2D,b.texture);gl.uniform1i(uniform(b.name),b.unit)}
-  gl.drawArrays(gl.TRIANGLES,0,count);
+  gl.drawArrays(gl.TRIANGLES,0,count);config.onDraw?.(canvas);
   if(!paused&&current.animate&&current.material.inputs.some(i=>i.semantic==="time")&&canvas.offsetParent!==null)frame=requestAnimationFrame(draw);
  }
  function assetKey(m){return JSON.stringify(m.images.map(i=>[i.id,i.path,i.color_space]))}
@@ -138,8 +143,8 @@ export function createPreview(canvas,status,mesh,lit,reset){
   try{
    program=build(data.output);const next=latest?.key===job.key?latest:job;loaded=await textures(program,next.material);
    if(serial!==job.id||latest?.key!==job.key){release({program,textures:loaded});return}
-   ++assetSerial;const previous=current;current={program,textures:loaded,key:job.key,material:clone(next.material),assetKey:assetKey(next.material),animate:next.animate};program=null;loaded=[];release(previous);draw();message("Compiled USL preview ready")
-  }catch(e){release({program,textures:loaded});if(serial===job.id)message("Preview: "+e.message+" (last successful preview retained)",true)}
+   ++assetSerial;const previous=current;current={program,textures:loaded,key:job.key,material:clone(next.material),assetKey:assetKey(next.material),animate:next.animate};program=null;loaded=[];release(previous);queuedKey="";draw();message("Compiled USL preview ready")
+  }catch(e){release({program,textures:loaded});if(serial===job.id){queuedKey="";message("Preview: "+e.message+" (last successful preview retained)",true)}}
  }
  function queue(){
   if(!latest)return;
@@ -153,7 +158,7 @@ export function createPreview(canvas,status,mesh,lit,reset){
  worker.onmessage=({data})=>{
   if(data.kind==="ready"){workerReady=true;queue()}
   else if(data.kind==="fatal"){workerUnavailable=true;message("Compiler unavailable — "+data.error,true)}
-  else if(data.kind==="result"&&queued&&data.id===queued.id){const job=queued;queued=null;queuedKey="";if(data.error){message("Preview: "+data.error+" (last successful preview retained)",true);return}install(data,job)}
+  else if(data.kind==="result"&&queued&&data.id===queued.id){const job=queued;queued=null;if(data.error){queuedKey="";}if(data.error){message("Preview: "+data.error+" (last successful preview retained)",true);return}install(data,job)}
  };
  worker.onerror=e=>{workerUnavailable=true;message("Compiler unavailable — "+e.message,true)};
  loadMesh();mesh.onchange=loadMesh;lit.onchange=draw;reset.onclick=()=>{yaw=.35;pitch=.2;zoom=1;draw()};
@@ -162,7 +167,7 @@ export function createPreview(canvas,status,mesh,lit,reset){
  canvas.onpointerup=canvas.onpointercancel=()=>drag=null;canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.35,Math.min(2,zoom*Math.exp(-e.deltaY*.001)));draw()},{passive:false});
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();message("GPU context lost; reload Studio to restore preview",true)});
  return {update(graph,files={},options={}){
-   paused=false;try{const source=generate(graph),entry="__preview.usl",all={...files,[entry]:source};latest={key:JSON.stringify(all),files:all,entry,material:clone(material(graph)),animate:!!options.animate,force:!!options.force};queue()}
+   paused=false;try{const source=generate(graph,{nodePreviews:options.nodePreviews||null}),entry="__preview.usl",all={...files,[entry]:source};latest={key:JSON.stringify(all),files:all,entry,material:clone(material(graph)),animate:!!options.animate,force:!!options.force};queue()}
    catch(e){++serial;clearTimeout(scheduled);queued=null;queuedKey="";latest=null;message("Preview: "+e.message+" (last successful preview retained)",true)}
   },pause(){paused=true;if(frame){cancelAnimationFrame(frame);frame=0}}};
 }

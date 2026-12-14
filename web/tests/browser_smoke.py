@@ -103,6 +103,19 @@ try:
         else:
             page.locator("#graph-generate").click()
         assert 'import "custom/tint.usl" as Node_custom_tint_usl' in page.locator("#source").input_value()
+        page.locator("#graph-tab").click()
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#sample-material").select_option("Reference")
+        expect(page.locator("#graph-nodes")).to_contain_text("Sample")
+        if args.wasm:
+            expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#sample-material").select_option("Principled")
+        expect(page.locator("#surface-kind")).to_have_value("principled_bsdf")
+        if args.wasm:
+            expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
+        page.locator("#library-inputs").click()
+        expect(page.locator("#material-input-list").locator(".input-row").first).to_be_visible()
         print("Browser smoke tests passed" + (" with real WASM compiler" if args.wasm else " (graph only)"))
         browser.close()
 finally:
