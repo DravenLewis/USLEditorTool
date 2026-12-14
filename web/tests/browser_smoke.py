@@ -91,7 +91,7 @@ try:
             expect(page.locator("#output")).to_contain_text("SV_Target0")
         else:
             page.locator("#graph-generate").click()
-        expect(page.locator("#source")).to_have_value(__import__("re").compile(r'(?s).*import "custom/tint.usl" as Node_custom_tint_usl.*'))
+        assert 'import "custom/tint.usl" as Node_custom_tint_usl' in page.locator("#source").input_value()
         print("Browser smoke tests passed" + (" with real WASM compiler" if args.wasm else " (graph only)"))
         browser.close()
 finally:
