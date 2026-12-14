@@ -14,8 +14,7 @@ submodule to the USL 2 development revision.
 With Emscripten SDK activated, CMake and Ninja available, from the repository root:
 
 ```sh
-git submodule update --init --recursive
-emcmake cmake -S lib/usl -B build/usl-web -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSL_BUILD_TESTS=OFF
+emcmake cmake -S vendor/usl -B build/usl-web -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSL_BUILD_TESTS=OFF
 cmake --build build/usl-web --target usl_web
 mkdir -p web/compiler
 cp build/usl-web/usl.js build/usl-web/usl.wasm web/compiler/
@@ -58,11 +57,12 @@ ported yet. Live GPU previews need a browser-compatible GLSL backend.
 
 ## CI and deployment
 
-The USL Studio Web workflow runs graph browser smoke tests without access to the
-compiler, then builds the exact pinned private compiler with Emscripten and
-runs end-to-end browser compilation checks. In repository Settings > Secrets and
-variables > Actions, set USL_COMPILER_TOKEN to a fine-grained GitHub token with
-read-only Contents access to USLCompiler. Do not put the token in a source file.
+The USL Studio Web workflow runs graph browser smoke tests, then builds the
+versioned compiler snapshot in vendor/usl with Emscripten and runs end-to-end
+browser compilation checks. No cross-repository token is required.
+The original compiler submodule remains for desktop workflows. Both are pinned
+to the same revision, and CI checks the snapshot revision against the gitlink.
+Refresh the snapshot and gitlink together whenever the upstream compiler changes.
 Select GitHub Actions as the publishing source in Settings > Pages. The workflow
 publishes only successful main builds (or a manual deploy on main), not the draft
 branch. GitHub Pages availability and site visibility depend on the repository

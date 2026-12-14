@@ -26,21 +26,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Read compiler submodule revision
-        id: compiler
-        run: echo "sha=$(git rev-parse HEAD:lib/usl)" >> "$GITHUB_OUTPUT"
-      - name: Checkout pinned private USLCompiler
-        uses: actions/checkout@v4
-        with:
-          repository: DravenLewis/USLCompiler
-          token: ${{ secrets.USL_COMPILER_TOKEN }}
-          ref: ${{ steps.compiler.outputs.sha }}
-          path: lib/usl
-          persist-credentials: false
+      - name: Verify pinned compiler snapshot
+        run: test "$(cat vendor/usl/UPSTREAM_COMMIT)" = "$(git rev-parse HEAD:lib/usl)"
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: '3.1.74'
-      - run: emcmake cmake -S lib/usl -B build/usl-web -DCMAKE_BUILD_TYPE=Release -DUSL_BUILD_TESTS=OFF
+      - run: emcmake cmake -S vendor/usl -B build/usl-web -DCMAKE_BUILD_TYPE=Release -DUSL_BUILD_TESTS=OFF
       - run: cmake --build build/usl-web --target usl_web --parallel
       - name: Assemble static site
         run: |

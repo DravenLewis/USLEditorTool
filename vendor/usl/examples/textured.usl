@@ -1,0 +1,29 @@
+shader Textured
+import "common/color.usl"
+
+uniform Draw(BINDING_0):
+    transform: mat4
+    tint: vec4
+
+input<Texture2D> imageTexture(BINDING_1)
+input<Sampler> imageSampler(BINDING_2)
+
+class Vertex:
+    position: vec3(LOCATION_0)
+    uv: vec2(LOCATION_1)
+    color: vec4(LOCATION_2)
+
+class Pixel:
+    position: vec4(POSITION)
+    uv: vec2(LOCATION_0)
+    color: vec4(LOCATION_1)
+
+def vert(input: Vertex) -> Pixel:
+    result = Pixel()
+    result.position = Draw.transform @ vec4(input.position, 1.0)
+    result.uv = input.uv
+    result.color = tint_color(input.color, Draw.tint)
+    return result
+
+def frag(input: Pixel) -> vec4:
+    return sample(imageTexture, imageSampler, input.uv) * input.color
