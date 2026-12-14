@@ -95,9 +95,9 @@ function declarationHeader(graph,modules,preview=false){const m=metadata(graph),
  if(images.length)lines.push("input<Sampler> materialSampler(BINDING_15)");
  if(numeric.length){lines.push("uniform MaterialInputs(BINDING_14):");for(const i of numeric)lines.push("    p_"+i.id+": "+(i.type==="int"?"ivec4":i.type==="uint"?"uvec4":"vec4"))}
  lines.push("uniform MaterialScene(BINDING_13):","    eye: vec4");
- if(!preview)lines.push("class Vertex:","    position: vec3(LOCATION_0)","    uv: vec2(LOCATION_1)","    color: vec4(LOCATION_2)","    normal: vec3(LOCATION_3)");
+ if(!preview&&!graph.functions.some(f=>f.name==="vert"))lines.push("class Vertex:","    position: vec3(LOCATION_0)","    uv: vec2(LOCATION_1)","    color: vec4(LOCATION_2)","    normal: vec3(LOCATION_3)");
  lines.push("class Pixel:","    position: vec4(POSITION)","    uv: vec2(LOCATION_0)","    color: vec4(LOCATION_1)","    normal: vec3(LOCATION_2)","    worldPosition: vec3(LOCATION_3)");
- if(!preview)lines.push("def vert(input: Vertex) -> Pixel:","    return Pixel(Draw.transform @ vec4(input.position, 1.0), input.uv, input.color * Draw.tint, input.normal, input.position)");
+ if(!preview&&!graph.functions.some(f=>f.name==="vert"))lines.push("def vert(input: Vertex) -> Pixel:","    return Pixel(Draw.transform @ vec4(input.position, 1.0), input.uv, input.color * Draw.tint, input.normal, input.position)");
  return lines.join("\n")+"\n\n"
 }
 export function generate(graph,{preview=false,nodePreview=null}={}){
