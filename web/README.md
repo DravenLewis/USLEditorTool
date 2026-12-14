@@ -89,3 +89,6 @@ vendor/usl must point to the same source revision. The workflow checks the
 snapshot pin against the gitlink. The source files are not published as part of
 the compiler artifact; only the generated compiler JavaScript and WASM are.
 The repository's Pages source must be GitHub Actions.
+
+## Responsive Studio layout
+The browser uses the desktop application's Fusion colors, menu and workspace toolbar, left library, central graph/code, Inspector/Core viewport stack and tabbed output docks. At 900 CSS pixels or below, panel tabs expose the same live controls one at a time. Touch graph navigation supports drag-to-pan and two-finger pinch; tap sockets to connect. WebGL remains the browser-only renderer. Native Qt docking and OS file dialogs are not reproduced.
