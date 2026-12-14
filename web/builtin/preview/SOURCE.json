@@ -1,0 +1,32 @@
+{
+  "generator": "Blender 4.2.1 LTS",
+  "source": "Blender built-in mesh primitives",
+  "coordinate_conversion": "Blender (x,y,z) to Ignis (x,z,-y)",
+  "meshes": {
+    "Plane": {
+      "file": "plane.obj",
+      "triangles": 2,
+      "sha256": "78e7f78fd3fd8c87b8a819fe5378acd592534d3e735c3237f5afd46467b2d9a4"
+    },
+    "Cube": {
+      "file": "cube.obj",
+      "triangles": 12,
+      "sha256": "f9a85111fef185c1351278b5f59f8145ad07d37c9fb62fe842ae211eedde063e"
+    },
+    "Sphere": {
+      "file": "sphere.obj",
+      "triangles": 2208,
+      "sha256": "cfa0c16550ea3fef51d59872fd9c47e1d3270251f40224855aa50edb9e51e2fa"
+    },
+    "Torus": {
+      "file": "torus.obj",
+      "triangles": 3072,
+      "sha256": "14eb1aec07a690374b4b8a5a4769dc394a565d1dfcb5df604585d6420c53957d"
+    },
+    "Suzanne": {
+      "file": "suzanne.obj",
+      "triangles": 15744,
+      "sha256": "8015769b133a8114efd9b3daee75a1d33ea8ad1871a0d3dad899d263a60cfa21"
+    }
+  }
+}

@@ -86,7 +86,7 @@ export function validate(graph){
 export function connect(graph,source,destination,slot,port="value"){const fn=activeFunction(graph),n=nodeMap(fn).get(destination);if(!n||!Number.isInteger(slot)||slot<0||slot>=n.inputs.length)throw Error("Invalid input socket");const old=n.inputs[slot];n.inputs[slot]=[source,port];try{validate(graph)}catch(e){n.inputs[slot]=old;throw e}}
 function expression(text){if(typeof text!=="string"||!text.trim()||/[\r\n;{}#]/.test(text))throw Error("Expected a single USL expression");return text.trim()}
 const aliasFor=path=>"Node_"+path.replace(/[^a-zA-Z0-9]/g,"_");
-export function modulePath(path){if(/(?:^|\/)usl\/nodes\/material\.usl$/.test(path)||path===BUILTIN_MATERIAL)return BUILTIN_MATERIAL;if(/(?:^|\/)usl\/nodes\/outputs\.usl$/.test(path)||path===BUILTIN_OUTPUTS)return BUILTIN_OUTPUTS;if(validPath(path))return path;return "custom/"+path.split("/").at(-1)}
+export function modulePath(path){const shipped=/(?:^|\/)usl\/nodes\/(material|outputs|color|coordinates|math|procedural|shading)\.usl$/.exec(path);if(shipped)return "builtin/"+shipped[1]+".usl";if(validPath(path))return path;return "custom/"+path.split("/").at(-1)}
 function inputExpression(m,key){const item=m.inputs.find(i=>i.id===key);if(!item)throw Error("Missing input "+key);if(item.type==="texture2D"){if(!item.value)throw Error("Choose image for "+key);return "img_"+item.value}let exp="MaterialInputs.p_"+key;if(item.type==="vec4")return exp;if(item.type.startsWith("vec"))return exp+"."+"xyzw".slice(0,+item.type.at(-1));return item.type==="bool"?"bool("+exp+".x)":exp+".x"}
 function declarationHeader(graph,modules,preview=false){const m=metadata(graph),numeric=m.inputs.filter(i=>i.type!=="texture2D"),images=m.images;
  const lines=["shader IgnisMaterial",...Array.from(modules,([alias,path])=>'import "'+path+'"'+(alias?" as "+alias:""))];
@@ -109,7 +109,7 @@ export function generate(graph,{preview=false,nodePreview=null}={}){
  function emit(n){
  if(emitted.has(n.id))return;const args=n.inputs.map((r,i)=>{const p=n.input_ports[i];if(r){emit(map.get(r[0]));let v=symbols.get(r[0]+"."+r[1]);if(v===undefined)throw Error("Missing emitted output "+r.join("."));const t=outputType(map.get(r[0]),r[1]);return t!==p.type&&compatible(t,p.type)?p.type+"("+v+")":v}return expression(p.default)});
  let value;
- const call=()=>{let target=n.function;if(n.module){const path=modulePath(n.module),alias=target.includes("::")?target.split("::")[0]:aliasFor(path);importModule(path,alias);if(!target.includes("::"))target=alias+"::"+target}else if(["principled_bsdf","unlit_surface"].includes(target)){importModule(BUILTIN_OUTPUTS)}return target+"("+args.join(", ")+")"};
+ const call=()=>{let target=n.function;if(n.module){const path=modulePath(n.module),alias=path.startsWith("builtin/")?"":target.includes("::")?target.split("::")[0]:aliasFor(path);importModule(path,alias);if(alias&&!target.includes("::"))target=alias+"::"+target}else if(["principled_bsdf","unlit_surface"].includes(target)){importModule(BUILTIN_OUTPUTS)}return target+"("+args.join(", ")+")"};
  if(n.op==="literal")value=n.inputs.some(Boolean)?n.type+"("+args.join(", ")+")":expression(n.value);
  else if(n.op==="reference"||n.op==="parameter")value=expression(n.expression||n.name);
  else if(n.op==="material_input")value=inputExpression(m,n.input);
@@ -127,7 +127,7 @@ export function generate(graph,{preview=false,nodePreview=null}={}){
  else if(n.op==="return"){lines.push("    return"+(n.function?" "+call():args.length?" "+args[0]:""));emitted.set(n.id,true);return}
  if(value===undefined)throw Error("Unknown graph expression");
  const name="node_"+emitted.size;const inline=["texture2D","sampler"].includes(n.type)||n.type.includes("[");
- if(n.type==="void")lines.push("    "+value);else if(!inline)lines.push("    "+name+": "+(n.type.includes("::")?n.type:n.module&&n.outputs.some(p=>p.field)?aliasFor(modulePath(n.module))+"::"+n.type:n.type)+" = "+value);
+ if(n.type==="void")lines.push("    "+value);else if(!inline)lines.push("    "+name+": "+(n.type.includes("::")?n.type:n.module&&!modulePath(n.module).startsWith("builtin/")&&n.outputs.some(p=>p.field)?(n.function.includes("::")?n.function.split("::")[0]:aliasFor(modulePath(n.module)))+"::"+n.type:n.type)+" = "+value);
  for(const p of n.outputs){if(p.field&&!identifier(p.field))throw Error("Invalid output field");symbols.set(n.id+"."+p.name,(inline?value:name)+(p.field?"."+p.field:""))}
  emitted.set(n.id,true)
  }
@@ -143,8 +143,7 @@ export function generate(graph,{preview=false,nodePreview=null}={}){
  // use an explicit namespace. Avoid importing the same module twice.
  const pathsWithAlias=new Set([...modules.values()].filter(x=>x.alias).map(x=>x.path));
  const finalModules=new Map();for(const {alias,path} of modules.values()){if(!alias&&pathsWithAlias.has(path))continue;finalModules.set(alias||"@"+path,path)}
- const list=new Map([...finalModules].map(([alias,path])=>[alias.startsWith("@")?"":alias,path]));
- // Map permits only one empty key; keep all unaliased imports individually.
+  // Map permits only one empty key; keep all unaliased imports individually.
  const headerModules=[...finalModules].map(([alias,path])=>[alias.startsWith("@")?"":alias,path]);
  return declarationHeader(graph,headerModules,preview)+chunks.join("\n\n")+"\n"
 }
