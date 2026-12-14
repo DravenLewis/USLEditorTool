@@ -168,7 +168,31 @@ try:
         expect(phone.locator("#graph-viewport")).to_be_visible()
         expect(phone.locator("#graph-nodes .graph-node")).to_have_count(3)
         phone.locator("#graph-frame").tap()
+        phone.get_by_role("button", name="Output Color", exact=True).tap()
+        phone.get_by_role("button", name="Scale Color input Color", exact=True).tap()
+        phone.get_by_role("button", name="Output Scale Color", exact=True).tap()
+        phone.get_by_role("button", name="Material Output input Color", exact=True).tap()
+        expect(phone.locator("#graph-wires path")).to_have_count(2)
+        # Real Chromium multitouch: empty canvas pan and pinch, not simulated clicks.
+        phone.locator("#graph-frame").tap()
+        blank = phone.evaluate("""() => {
+          const r=document.getElementById("graph-viewport").getBoundingClientRect();
+          for(let y=r.top+80;y<r.bottom-85;y+=16)for(let x=r.left+55;x<r.right-75;x+=16){
+            const points=[{x,y},{x:x+45,y}];
+            if(points.every(p=>{const e=document.elementFromPoint(p.x,p.y);return e?.closest("#graph-viewport")&&!e.closest(".graph-node")&&!e.closest(".graph-wire")&&!e.closest(".canvas-navigation")}))return points;
+          }
+          return null;
+        }""")
+        assert blank, "no empty graph canvas for touch gesture"
+        cdp = mobile.new_cdp_session(phone)
+        before = int(phone.locator("#graph-zoom-label").inner_text().rstrip("%"))
+        a, b = blank
+        cdp.send("Input.dispatchTouchEvent", {"type":"touchStart","touchPoints":[dict(a,id=1),dict(b,id=2)]})
+        cdp.send("Input.dispatchTouchEvent", {"type":"touchMove","touchPoints":[{"x":a["x"]-16,"y":a["y"],"id":1},{"x":b["x"]+16,"y":b["y"],"id":2}]})
+        cdp.send("Input.dispatchTouchEvent", {"type":"touchEnd","touchPoints":[]})
+        phone.wait_for_function("(old) => parseInt(document.getElementById('graph-zoom-label').textContent) > old", arg=before)
         phone.locator("#graph-zoom-in").tap()
+        phone.locator(".graph-node").filter(has=phone.get_by_text("Scale Color", exact=True)).locator(".node-title").tap()
         phone.locator('#mobile-panes [data-pane="inspector"]').tap()
         expect(phone.locator("#node-inspector")).to_contain_text("Scale Color")
         phone.locator('#mobile-panes [data-pane="preview"]').tap()
@@ -182,6 +206,9 @@ try:
         expect(phone.locator("#mobile-panes")).to_be_visible()
         phone.locator('#mobile-panes [data-pane="canvas"]').tap()
         assert phone.locator("#graph-viewport").bounding_box()["height"] > 100
+        phone.locator("#code-tab").tap()
+        expect(phone.locator("#source")).to_be_visible()
+        assert phone.locator("#source").bounding_box()["height"] >= 70
         assert not phone_errors, phone_errors
         mobile.close()
         print("Browser smoke tests passed" + (" with real WASM compiler" if args.wasm else " (graph only)"))

@@ -35,7 +35,9 @@ window.addEventListener("usl:workspace",sync);window.addEventListener("usl:file-
 window.addEventListener("usl:compile-error",()=>{if(!isGraph()){showBottom("code","code-diagnostic-pane");if(mobile.matches)setPane("bottom")}});
 $("code-preview-run").addEventListener("click",()=>{if(mobile.matches)setPane("preview")});
 for(const el of [$("preview-status"),$("graph-status")])new MutationObserver(()=>{$("graph-diagnostics").textContent=[$("graph-status").textContent,$("preview-status").textContent].filter(Boolean).join("\n")}).observe(el,{childList:true,subtree:true,characterData:true});
-mobile.addEventListener("change",()=>{sync();if(!mobile.matches)for(const p of document.querySelectorAll(".dock-off"))p.classList.remove("dock-off")});
+mobile.addEventListener("change",()=>{sync();$("compiler-options").open=!mobile.matches;if(!mobile.matches)for(const p of document.querySelectorAll(".dock-off"))p.classList.remove("dock-off")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const m of document.querySelectorAll(".menu[open]"))m.open=false;if(e.key==="F5"&&isGraph()&&!$("custom-dialog").open&&!$("node-designer").open){e.preventDefault();actions["workspace-preview"]()}});
 for(const c of [$("material-preview"),$("code-preview")])c.addEventListener("dblclick",()=>click(c.id==="material-preview"?"preview-reset":"code-preview-reset"));
 sync();
+
+if(mobile.matches)$("compiler-options").open=false;
