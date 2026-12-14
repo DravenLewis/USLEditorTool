@@ -1,3 +1,4 @@
+import {installCodeEditor} from "./code-workspace.js";
 const $ = id => document.getElementById(id);
 const starter = {"main.usl":`shader Example
 import "color.usl" as Color
@@ -15,11 +16,11 @@ const key = "usl-studio-project-v1";
 function validPath(p){return typeof p==="string" && /^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.usl$/.test(p)}
 function validate(value){if(!value || typeof value!=="object" || Array.isArray(value)) throw Error("Expected a project object");const entries=Object.entries(value);if(!entries.length || entries.some(([p,s])=>!validPath(p)||typeof s!=="string"))throw Error("Invalid .usl project paths or contents");return Object.assign(Object.create(null),value)}
 let files;try{files=validate(JSON.parse(localStorage.getItem(key)))}catch{files=validate(starter)}
-let active=Object.keys(files)[0], entry=Object.hasOwn(files,"main.usl")?"main.usl":active, ready=false, busy=false;
+let active=Object.keys(files)[0], entry=Object.hasOwn(files,"main.usl")?"main.usl":active, ready=false, busy=false, codeEditor=null;
 function persist(){try{localStorage.setItem(key,JSON.stringify(files))}catch{$("status").textContent="Local save unavailable; export your project."}}
-function refresh(){const list=$("files"), selector=$("entry");list.replaceChildren();selector.replaceChildren();for(const name of Object.keys(files).sort()){const b=document.createElement("button");b.textContent=name;b.classList.toggle("active",name===active);b.onclick=()=>{active=name;refresh()};list.append(b);const o=document.createElement("option");o.value=o.textContent=name;selector.append(o)}selector.value=entry;$("source").value=files[active];$("filename").textContent=active;persist()}
+function refresh(){const list=$("files"), selector=$("entry");list.replaceChildren();selector.replaceChildren();for(const name of Object.keys(files).sort()){const b=document.createElement("button");b.textContent=name;b.classList.toggle("active",name===active);b.onclick=()=>{active=name;refresh()};list.append(b);const o=document.createElement("option");o.value=o.textContent=name;selector.append(o)}selector.value=entry;$("source").value=files[active];$("filename").textContent=active;persist();codeEditor?.refresh()}
 $("source").addEventListener("input",()=>{files[active]=$("source").value;persist()});
-$("source").addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();const t=e.target;t.setRangeText("    ",t.selectionStart,t.selectionEnd,"end");files[active]=t.value;persist()}});
+codeEditor=installCodeEditor({getFiles:()=>files,getActive:()=>active,open:path=>{if(Object.hasOwn(files,path)){active=path;refresh()}},compile:()=>$("compile").click()});
 $("entry").onchange=e=>entry=e.target.value;
 $("add").onclick=()=>{const p=prompt("Relative .usl file path","new.usl");if(p===null)return;if(!validPath(p)||Object.hasOwn(files,p)){alert("Invalid or existing .usl path");return}files[p]="module NewModule\n";active=p;refresh()};
 $("remove").onclick=()=>{if(Object.keys(files).length===1||!confirm("Delete "+active+"?"))return;delete files[active];if(entry===active)entry=Object.keys(files)[0];active=Object.keys(files)[0];refresh()};
@@ -28,9 +29,9 @@ $("load").onclick=()=>$("upload").click();
 $("upload").onchange=async e=>{try{const f=e.target.files[0];if(f&&confirm("Replace the current project?")){files=validate(JSON.parse(await f.text()));active=entry=Object.keys(files)[0];refresh()}}catch(err){alert(err.message)}finally{e.target.value=""}};
 function setReady(value){ready=value;$("compile").disabled=!ready||busy}
 const worker=new Worker("./compiler-worker.js");
-worker.onmessage=({data})=>{if(data.kind==="ready"){$("status").textContent="Compiler ready";setReady(true)}else if(data.kind==="result"){busy=false;setReady(true);$("output").textContent=data.output||"";$("diagnostics").textContent=data.error||"";$("status").textContent=data.error?"Compilation failed":"Compilation successful"}else if(data.kind==="fatal"){busy=false;setReady(false);$("status").textContent="Compiler unavailable";$("diagnostics").textContent=data.error}};
+worker.onmessage=({data})=>{if(data.kind==="ready"){$("status").textContent="Compiler ready";setReady(true)}else if(data.kind==="result"){busy=false;setReady(true);$("output").textContent=data.output||"";$("diagnostics").textContent=data.error||"";$("status").textContent=data.error?"Compilation failed":"Compilation successful";codeEditor.diagnostics(data.error||"")}else if(data.kind==="fatal"){busy=false;setReady(false);$("status").textContent="Compiler unavailable";$("diagnostics").textContent=data.error}};
 worker.onerror=e=>{busy=false;setReady(false);$("status").textContent="Compiler unavailable";$("diagnostics").textContent=e.message};
-$("compile").onclick=()=>{const limit=Number($("limit").value);if(!ready||busy||!Number.isInteger(limit)||limit<1||limit>65536){$("diagnostics").textContent="Enter a valid binding slot count.";return}busy=true;setReady(true);$("status").textContent="Compiling…";$("diagnostics").textContent="";worker.postMessage({files,entry,stage:Number($("stage").value),limit,allowDeprecated:$("legacy").checked})};refresh();
+$("compile").onclick=()=>{const limit=Number($("limit").value);if(!ready||busy||!Number.isInteger(limit)||limit<1||limit>65536){$("diagnostics").textContent="Enter a valid binding slot count.";return}busy=true;setReady(true);$("status").textContent="Compiling…";$("diagnostics").textContent="";codeEditor.diagnostics("");worker.postMessage({files,entry,stage:Number($("stage").value),limit,allowDeprecated:$("legacy").checked})};refresh();
 // Graph authoring only writes a named generated file, never overwrites arbitrary source.
 window.addEventListener("usl:generated",event=>{
     const path="graph.usl";
