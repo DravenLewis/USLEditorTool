@@ -55,3 +55,17 @@ materials with image/module dependencies, multiple functions or unsupported node
 operations are explicitly rejected. The desktop editor's full material graph,
 custom node designer, PBR materials, image resources and native viewport are not
 ported yet. Live GPU previews need a browser-compatible GLSL backend.
+
+## CI and deployment
+
+The USL Studio Web workflow runs graph browser smoke tests without access to the
+compiler, then builds the exact pinned private compiler with Emscripten and
+runs end-to-end browser compilation checks. In repository Settings > Secrets and
+variables > Actions, set USL_COMPILER_TOKEN to a fine-grained GitHub token with
+read-only Contents access to USLCompiler. Do not put the token in a source file.
+Select GitHub Actions as the publishing source in Settings > Pages. The workflow
+publishes only successful main builds (or a manual deploy on main), not the draft
+branch. GitHub Pages availability and site visibility depend on the repository
+and account settings; no deployment occurs until those are configured and the
+changes are merged. The workflow never includes the token or native source in
+the site artifact. The browser receives the generated compiler WASM binary.

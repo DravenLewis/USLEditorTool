@@ -1,0 +1,75 @@
+name: USL Studio Web
+on:
+  push:
+    branches: [main, usl-2-web]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the tested web build to GitHub Pages
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  graph:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install playwright
+      - run: python -m playwright install chromium
+      - run: python web/tests/browser_smoke.py
+  build:
+    needs: graph
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read compiler submodule revision
+        id: compiler
+        run: echo "sha=$(git rev-parse HEAD:lib/usl)" >> "$GITHUB_OUTPUT"
+      - name: Checkout pinned private USLCompiler
+        uses: actions/checkout@v4
+        with:
+          repository: DravenLewis/USLCompiler
+          token: ${{ secrets.USL_COMPILER_TOKEN }}
+          ref: ${{ steps.compiler.outputs.sha }}
+          path: lib/usl
+          persist-credentials: false
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.74'
+      - run: emcmake cmake -S lib/usl -B build/usl-web -DCMAKE_BUILD_TYPE=Release -DUSL_BUILD_TESTS=OFF
+      - run: cmake --build build/usl-web --target usl_web --parallel
+      - name: Assemble static site
+        run: |
+          mkdir -p web/compiler
+          cp build/usl-web/usl.js build/usl-web/usl.wasm web/compiler/
+      - run: python -m pip install playwright
+      - run: python -m playwright install chromium
+      - run: python web/tests/browser_smoke.py --wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: usl-studio-site
+          path: web/
+          include-hidden-files: true
+      - name: Package Pages artifact
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy == true)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy == true)
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish tested site
+        id: deployment
+        uses: actions/deploy-pages@v4
