@@ -1,4 +1,4 @@
-import {palette,newGraph,activeFunction,makeNode,customNode,validate,connect,generate,toMaterial,fromMaterial,material,inputTypes,addInput,setSurface,imageNode,materialInputNode,modulePath,validPath} from "./graph-model.js";
+import {palette,newGraph,activeFunction,makeNode,customNode,validate,connect,generate,toMaterial,fromMaterial,material,inputTypes,addInput,setSurface,activateOutput,addOutput,imageNode,materialInputNode,modulePath,validPath} from "./graph-model.js";
 import {discoverNodes} from "./custom-nodes.js";
 import {createPreview} from "./preview.js";
 import {createNodePreviews} from "./node-previews.js";
@@ -11,8 +11,8 @@ let graph;try{graph=JSON.parse(localStorage.getItem(key));validate(graph)}catch{
 let selected=null,multi=new Set(),pending=null,undo=[],redo=[],serial=0,zoom=1,clipboard=null,preview=null,nodePreviews=null,libraryTab="nodes",relinkId=null,resourceToken=0;
 const fn=()=>activeFunction(graph),status=t=>$("graph-status").textContent=t;
 function persist(){try{localStorage.setItem(key,JSON.stringify(graph))}catch{status("Local save unavailable; export material.")}}
-function before(){undo.push(copy(graph));if(undo.length>50)undo.shift();redo=[]}
-function commit(action){const previous=copy(graph);try{action();validate(graph);undo.push(previous);if(undo.length>50)undo.shift();redo=[];persist();status("");render()}catch(e){graph=previous;render();status(e.message)}}
+function before(){undo.push({graph:copy(graph)});if(undo.length>50)undo.shift();redo=[]}
+function commit(action,filesBefore=null){const previous=copy(graph);try{action();validate(graph);undo.push({graph:previous,files:filesBefore});if(undo.length>50)undo.shift();redo=[];persist();status("");render();return true}catch(e){graph=previous;if(filesBefore)window.uslProject.restore(filesBefore);render();status(e.message);return false}}
 function tab(isGraph){$("code-workspace").hidden=isGraph;$("graph-workspace").hidden=!isGraph;$("code-tab").setAttribute("aria-selected",String(!isGraph));$("graph-tab").setAttribute("aria-selected",String(isGraph));if(isGraph){updatePalette();render();requestAnimationFrame(wires)}else{preview?.pause();nodePreviews?.pause()}}
 $("code-tab").onclick=()=>tab(false);$("graph-tab").onclick=()=>tab(true);
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
@@ -65,7 +65,7 @@ function migratePorts(path,defs){
   for(const n of f.nodes)n.inputs=n.inputs.map(r=>{if(!r)return r;const k=r[0]+"."+r[1];return remap.has(k)?remap.get(k)?[r[0],remap.get(k)]:null:r});
  }
 }
-$("custom-save").onclick=()=>{try{const path=$("custom-path").value,source=$("custom-source").value;if(!path.startsWith("custom/"))throw Error("Save custom modules under custom/");const defs=discoverNodes(path,source);if(Object.hasOwn(window.uslProject.files(),path)&&!confirm("Replace "+path+"?"))return;window.uslProject.put(path,source);commit(()=>migratePorts(path,defs));$("custom-dialog").close();updatePalette();status("Saved "+path+"; compiled preview validates the used node body.")}catch(e){$("custom-error").textContent=e.message}};
+$("custom-save").onclick=()=>{try{const path=$("custom-path").value,source=$("custom-source").value;if(!path.startsWith("custom/"))throw Error("Save custom modules under custom/");const defs=discoverNodes(path,source);if(Object.hasOwn(window.uslProject.files(),path)&&!confirm("Replace "+path+"?"))return;const previousFiles=window.uslProject.files();window.uslProject.put(path,source);if(!commit(()=>migratePorts(path,defs),previousFiles))return;$("custom-dialog").close();updatePalette();status("Saved "+path+"; compiled preview validates the used node body.")}catch(e){$("custom-error").textContent=e.message}};
 function showLibrary(name){libraryTab=name;for(const x of ["nodes","inputs","resources"]){$("library-"+x+"-pane").hidden=x!==name;$("library-"+x).classList.toggle("active",x===name);$("library-"+x).setAttribute("aria-selected",String(x===name))}if(name!=="nodes")renderResources()}
 for(const name of ["nodes","inputs","resources"])$("library-"+name).onclick=()=>showLibrary(name);
 showLibrary("nodes");
@@ -82,7 +82,7 @@ function usedInput(id){return graph.functions.some(f=>f.nodes.some(n=>n.op==="ma
 async function renderResources(){
  const ticket=++resourceToken,m=material(graph),inputs=$("material-input-list"),images=$("image-list"),modules=$("module-list");
  inputs.replaceChildren();images.replaceChildren();modules.replaceChildren();
- for(const item of m.inputs){const row=element("div","input-row");row.append(element("strong","",item.name+" : "+item.type));inputValueControl(row,item);row.append(button("Add input node",()=>spawn((id,p)=>materialInputNode(item,id,p))),button("Remove input",()=>{if(usedInput(item.id)){status("Remove its input nodes first.");return}commit(()=>m.inputs=m.inputs.filter(i=>i.id!==item.id))}));inputs.append(row)}
+ for(const item of m.inputs){const row=element("div","input-row");row.append(element("strong","",item.name+" : "+item.type));field(row,"Display name",item.name,v=>commit(()=>{item.name=v;for(const f of graph.functions)for(const n of f.nodes)if(n.op==="material_input"&&n.input===item.id)n.title=v}));inputValueControl(row,item);row.append(button("Add input node",()=>spawn((id,p)=>materialInputNode(item,id,p))),button("Remove input",()=>{if(usedInput(item.id)){status("Remove its input nodes first.");return}commit(()=>m.inputs=m.inputs.filter(i=>i.id!==item.id))}));inputs.append(row)}
  const files=window.uslProject?.files()||{},deps=graph.raw?[]:toMaterial(graph).usl;
  for(const dep of deps){const path=modulePath(dep.path),row=element("div","resource-row");row.append(element("strong","",dep.path),element("div",Object.hasOwn(files,path)?"":"resource-missing",Object.hasOwn(files,path)?"Linked":"Missing module: import the .usl file"));
  if(Object.hasOwn(files,path))row.append(button("Open module",()=>window.uslProject.open(path)));
@@ -96,7 +96,7 @@ $("image-add").onclick=()=>{relinkId=null;$("image-upload").click()};
 $("image-upload").onchange=async e=>{try{const file=e.target.files[0];if(!file)return;const data=await fileData(file),m=material(graph);if(relinkId){const image=m.images.find(i=>i.id===relinkId);if(!image)throw Error("Image reference removed");await saveImage(imageKey(image),data);renderResources();updatePreview(true)}else{let base=file.name.replace(/\.[^.]+$/,"").replace(/[^A-Za-z0-9_]/g,"_");if(!/^[A-Za-z_]/.test(base))base="image_"+base;let id=base,n=1;while(m.images.some(i=>i.id===id))id=base+"_"+n++;const image={id,path:"images/"+file.name,color_space:"srgb"};await saveImage(imageKey(image),data);commit(()=>m.images.push(image))}}catch(err){status(err.message)}finally{e.target.value="";relinkId=null}};
 $("library-import").onclick=()=>$("library-upload").click();
 $("library-upload").onchange=async e=>{try{const incoming={},deps=[];for(const f of e.target.files){const name=f.name,path="custom/"+name;if(!validPath(path))throw Error("Invalid library file name");const source=await f.text();discoverNodes(path,source);incoming[path]=source;deps.push({path})}if(!deps.length)return;window.uslProject.putMany(incoming);commit(()=>{const m=material(graph);for(const d of deps)if(!m.usl.some(x=>modulePath(x.path)===d.path))m.usl.push(d)});updatePalette()}catch(err){status(err.message)}finally{e.target.value=""}};
-$("surface-kind").onchange=()=>{const k=$("surface-kind").value,def=libraryNodes().find(d=>d.n?.surface&&d.n.function===k)?.n;commit(()=>setSurface(graph,k,["color","unlit_surface","principled_bsdf"].includes(k)?null:def))};
+$("surface-kind").onchange=()=>{const k=$("surface-kind").value,def=libraryNodes().find(d=>d.n?.surface&&d.n.function===k)?.n;commit(()=>setSurface(graph,k,["color","unlit_surface","principled_bsdf"].includes(k)?null:def,fn().nodes.find(n=>n.id===selected&&n.op==="return")?.id||null))};
 $("graph-function").onchange=()=>{graph.active=$("graph-function").value;selected=pending=null;multi.clear();persist();render()};
 function inspector(){
  const p=$("node-inspector");p.replaceChildren();const n=fn().nodes.find(n=>n.id===selected);
@@ -108,9 +108,9 @@ function inspector(){
  if(n.op==="reference"||n.op==="expression")field(p,"Expression",n.expression,v=>commit(()=>n.expression=v));
  if(n.op==="code"){const area=element("textarea");area.value=n.code||"";area.onchange=()=>commit(()=>n.code=area.value);labeled(p,"Preserved USL statements",area)}
  if(n.op==="image")labeled(p,"Image",select(material(graph).images.map(i=>[i.id,i.id]),n.image,v=>commit(()=>n.image=v)));
- if(n.op==="material_input"){const item=material(graph).inputs.find(i=>i.id===n.input);if(item)inputValueControl(p,item)}
+ if(n.op==="material_input"){const item=material(graph).inputs.find(i=>i.id===n.input);if(item){labeled(p,"Input",select(material(graph).inputs.filter(i=>i.type===n.type).map(i=>[i.id,i.name]),n.input,v=>commit(()=>{n.input=v;n.title=material(graph).inputs.find(i=>i.id===v).name})));inputValueControl(p,item)}}
  for(const [i,port] of n.input_ports.entries()){if(!n.inputs[i])field(p,(port.label||port.name)+" default",port.default,v=>commit(()=>port.default=v||null));else p.append(button("Disconnect "+port.name,()=>commit(()=>n.inputs[i]=null)))}
- if(n.op!=="return"){p.append(button("Duplicate node",()=>duplicate(n)),button("Delete node",()=>deleteNode(n.id)))}
+ if(n.op!=="return"){p.append(button("Duplicate node",()=>duplicate(n)),button("Delete node",()=>deleteNode(n.id)))}else if(!graph.raw){const active=fn().sequence.includes(n.id);p.append(element("p","",active?"Active surface output":"Inactive surface output"));if(!active){p.append(button("Make active output",()=>commit(()=>activateOutput(graph,n.id))),button("Remove output",()=>commit(()=>fn().nodes=fn().nodes.filter(x=>x.id!==n.id))))}}
 }
 const outId=(id,port)=>"out-"+id+"-"+port;
 function wires(){
@@ -122,10 +122,10 @@ function wires(){
 function connectPending(id,i){const ref=pending;pending=null;if(ref)commit(()=>connect(graph,ref.id,id,i,ref.port))}
 function render(){
  const layer=$("graph-nodes"),functionSelect=$("graph-function");functionSelect.replaceChildren(...graph.functions.map(f=>option(f.name)));functionSelect.value=graph.active;
- const output=graph.functions.find(f=>f.name==="frag")?.nodes.find(n=>n.op==="return");$("surface-kind").value=output?.function||"color";$("surface-kind").disabled=!!graph.raw;
+ const frag=graph.functions.find(f=>f.name==="frag"),output=frag?.nodes.find(n=>n.id===selected&&n.op==="return")||frag?.nodes.find(n=>n.op==="return"&&frag.sequence.includes(n.id));$("surface-kind").value=output?.function||"color";$("surface-kind").disabled=!!graph.raw;
  layer.replaceChildren();for(const n of fn().nodes){
  const item=element("article","graph-node"+(selected===n.id||multi.has(n.id)?" selected":""));if(Number.isInteger(n.style?.width))item.style.width=Math.max(185,Math.min(480,n.style.width))+"px";item.dataset.nodeId=n.id;item.style.left=n.position[0]+"px";item.style.top=n.position[1]+"px";
- const title=element("div","node-title",n.title);title.title=n.description||n.title;if(/^#[0-9a-fA-F]{6}$/.test(n.style?.color||""))title.style.background=n.style.color;
+ const title=element("div","node-title",n.op==="return"&&!graph.raw&&fn().sequence.includes(n.id)?"● "+n.title:n.title);title.title=n.description||n.title;if(/^#[0-9a-fA-F]{6}$/.test(n.style?.color||""))title.style.background=n.style.color;
  title.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();if(e.ctrlKey||e.metaKey||e.shiftKey){if(multi.has(n.id))multi.delete(n.id);else multi.add(n.id);selected=multi.has(n.id)?n.id:[...multi].at(-1)||null;render();return}
  if(!multi.has(n.id))multi=new Set([n.id]);selected=n.id;inspector();for(const el of document.querySelectorAll(".graph-node"))el.classList.toggle("selected",multi.has(el.dataset.nodeId));const start=[e.clientX,e.clientY],group=fn().nodes.filter(x=>multi.has(x.id)).map(x=>[x,x.position.slice()]);let moving=false;title.setPointerCapture(e.pointerId);
  title.onpointermove=ev=>{const dx=(ev.clientX-start[0])/zoom,dy=(ev.clientY-start[1])/zoom;if(!moving&&Math.abs(dx)+Math.abs(dy)>3){before();moving=true}if(!moving)return;for(const [x,old] of group){x.position=[Math.max(0,old[0]+dx),Math.max(0,old[1]+dy)];const node=document.querySelector('.graph-node[data-node-id="'+x.id+'"]');if(node){node.style.left=x.position[0]+"px";node.style.top=x.position[1]+"px"}}wires()};
@@ -147,8 +147,8 @@ function render(){
  inspector();wires();$("graph-undo").disabled=!undo.length;$("graph-redo").disabled=!redo.length;
  if(libraryTab!=="nodes")renderResources();updatePreview();updateNodePreviews();if($("graph-source-toggle").checked)updateSource()
 }
-$("graph-undo").onclick=()=>{if(!undo.length)return;redo.push(copy(graph));graph=undo.pop();selected=pending=null;multi.clear();persist();updatePalette();render()};
-$("graph-redo").onclick=()=>{if(!redo.length)return;undo.push(copy(graph));graph=redo.pop();selected=pending=null;multi.clear();persist();updatePalette();render()};
+$("graph-undo").onclick=()=>{if(!undo.length)return;const previous=undo.pop();redo.push({graph:copy(graph),files:previous.files?window.uslProject.files():null});graph=previous.graph;if(previous.files)window.uslProject.restore(previous.files);selected=pending=null;multi.clear();persist();updatePalette();render()};
+$("graph-redo").onclick=()=>{if(!redo.length)return;const next=redo.pop();undo.push({graph:copy(graph),files:next.files?window.uslProject.files():null});graph=next.graph;if(next.files)window.uslProject.restore(next.files);selected=pending=null;multi.clear();persist();updatePalette();render()};
 function emit(compile){try{const source=generate(graph);window.dispatchEvent(new CustomEvent("usl:generated",{detail:{source,compile}}));status("Generated graph.usl")}catch(e){status(e.message)}}
 $("graph-generate").onclick=()=>emit(false);$("graph-compile").onclick=()=>emit(true);
 function download(name,value){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}));const a=element("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -195,7 +195,9 @@ function updateNodePreviews(){
 }
 $("node-previews-toggle").onchange=updateNodePreviews;
 
-const designer=installDesigner({getFiles:()=>window.uslProject.files(),library:libraryNodes,save(path,source){const defs=discoverNodes(path,source);window.uslProject.put(path,source);commit(()=>migratePorts(path,defs));updatePalette();status("Validated and saved "+path)}});
+const designer=installDesigner({getFiles:()=>window.uslProject.files(),library:libraryNodes,save(path,source){const defs=discoverNodes(path,source),previousFiles=window.uslProject.files();window.uslProject.put(path,source);if(!commit(()=>migratePorts(path,defs),previousFiles))throw Error("Unable to migrate the graph sockets");updatePalette();status("Validated and saved "+path)}});
 
 window.addEventListener("usl:import-graph",async e=>{try{const next=await importSourceGraph(e.detail.source,e.detail.path,window.uslProject.files());if(!confirm("Open source in the graph workspace?"))return;tab(true);replaceGraph(next);status("Imported USL source graph")}catch(err){alert(err.message)}});
 $("graph-export-usl").onclick=async()=>{try{const source=await exportSourceGraph(graph);const url=URL.createObjectURL(new Blob([source],{type:"text/plain"}));const a=element("a");a.href=url;a.download="graph.usl";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){status(e.message)}};
+
+$("surface-add").onclick=()=>{if(graph.raw)return;commit(()=>{graph.active="frag";const id=nextId();addOutput(graph,id,[650,100+fn().nodes.filter(n=>n.op==="return").length*160]);selected=id;multi=new Set([id])})};
