@@ -15,7 +15,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
         page = browser.new_page()
         base = f"http://127.0.0.1:{server.server_port}"
         page.goto(base + "/tests/graph-smoke.html")
@@ -26,7 +26,34 @@ try:
             page.locator("#compile").click()
             expect(page.locator("#status")).to_have_text("Compilation successful", timeout=30000)
             expect(page.locator("#output")).to_contain_text("SV_Target0")
+        expect(page.locator("#highlight .tok-keyword").first).to_have_text("shader")
+        expect(page.locator("#line-numbers")).to_contain_text("1")
+        expect(page.locator("#outline")).to_contain_text("frag")
+        original = page.locator("#source").input_value()
+        page.locator("#source").fill(original + "\n# completion test\n")
+        page.locator("#source").press("End")
+        page.locator("#source").press("Control+End")
+        page.locator("#source").press("v")
+        page.locator("#source").press("e")
+        expect(page.locator("#completions")).to_be_visible()
+        expect(page.locator("#completions")).to_contain_text("vec4")
+        page.locator("#source").press("Escape")
+        page.locator("#source").fill(original)
         page.locator("#graph-tab").click()
+        expect(page.locator("#preview-status")).to_have_text("WebGL preview ready")
+        pixel = page.locator("#material-preview").evaluate("""canvas => {
+            const gl = canvas.getContext("webgl2");
+            const pixel = new Uint8Array(4);
+            gl.readPixels(160,160,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+            return [...pixel];
+        }""")
+        assert pixel[2] > pixel[0] + 20, pixel
+        page.locator("#graph-zoom-in").click()
+        expect(page.locator("#graph-zoom-label")).to_have_text("120%")
+        page.locator("#graph-zoom-out").click()
+        page.locator("#custom-add").click()
+        page.locator("#custom-save").click()
+        expect(page.locator("#custom-palette")).to_contain_text("Tint Strength")
         expect(page.locator("#graph-nodes .graph-node")).to_have_count(2)
         page.get_by_role("button", name="Scale Color", exact=True).click()
         expect(page.locator("#graph-nodes .graph-node")).to_have_count(3)

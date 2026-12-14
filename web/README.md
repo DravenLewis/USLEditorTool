@@ -69,3 +69,25 @@ branch. GitHub Pages availability and site visibility depend on the repository
 and account settings; no deployment occurs until those are configured and the
 changes are merged. The workflow never includes the token or native source in
 the site artifact. The browser receives the generated compiler WASM binary.
+
+## Studio parity development
+
+The source workspace uses a native textarea with synchronized syntax rendering,
+line numbers, open-file tabs, outline, scoped completion (including imported
+module aliases), find/replace, auto-indent, and clickable compiler diagnostics.
+The browser language service is an ESM adaptation of the desktop language service;
+refresh both when language syntax changes. It is advisory, not a compiler.
+
+The graph workspace includes palette search, framing, zoom, middle-button pan,
+auto-arrangement, single-node duplication/copy/paste, and generated source.
+Custom node modules under custom/ are discovered from supported top-level
+float/vector signatures and optional # @node metadata. They are stored in the
+project and compiled through the existing native WASM compiler with imports.
+Export the project JSON as well as the material to preserve module sources.
+Changing a module signature may require recreating its call nodes.
+
+A WebGL 2 mesh preview evaluates a deliberately limited built-in graph GLSL
+subset (Sphere/Cube/Plane, orbit, zoom and studio lighting). It retains the last
+successful preview on error. Custom USL, arbitrary source, texture resources,
+full material/BSDF semantics, multi-function graphs, class outputs, the full
+visual custom-node designer and native renderer parity remain unsupported.
