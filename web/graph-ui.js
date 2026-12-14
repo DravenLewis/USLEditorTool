@@ -216,30 +216,34 @@ window.uslGraphCommands={
 $("graph-auto").onchange=()=>{if($("graph-auto").checked)updatePreview(true)};
 $("builtin-edit").onclick=()=>window.uslProject.open("builtin/material.usl");
 window.addEventListener("usl:layout",()=>{if(!$("graph-workspace").hidden&&view.clientWidth){requestAnimationFrame(wires);requestAnimationFrame(drawOverview)}});
-// TouchEvents report both fingers together, avoiding pointer capture races
-// when a transformed graph changes size during a pinch.
+// Track every contact inside the viewport by coordinates. Chromium's touch
+// hit adjustment may target a nearby node even if the finger is on blank space.
+// One finger on a node retains normal node controls; two fingers navigate.
 const touches=new Map();let touchGesture=null;
 function touchPoint(t){return {x:t.clientX,y:t.clientY}}
+function insideView(t){const r=view.getBoundingClientRect();return view.clientWidth>0&&view.clientHeight>0&&t.clientX>=r.left&&t.clientX<=r.right&&t.clientY>=r.top&&t.clientY<=r.bottom}
 function beginTouch(){
- const [a,b]=touches.values();if(!a){touchGesture=null;return}
+ const [a,b]=touches.values();if(!a||(!b&&!a.background)){touchGesture=null;return}
  const rect=view.getBoundingClientRect(),x=b?(a.x+b.x)/2:a.x,y=b?(a.y+b.y)/2:a.y;
  touchGesture={zoom,dist:b?Math.hypot(a.x-b.x,a.y-b.y):0,anchorX:(view.scrollLeft+x-rect.left)/zoom,anchorY:(view.scrollTop+y-rect.top)/zoom};
 }
-view.addEventListener("touchstart",e=>{
+document.addEventListener("touchstart",e=>{
+ if($("graph-workspace").hidden||!view.clientWidth)return;
  for(const t of e.changedTouches){
-  if(t.target.closest(".graph-node,.graph-wire"))continue;
-  touches.set(t.identifier,touchPoint(t));
+  if(!insideView(t))continue;
+  const hit=document.elementFromPoint(t.clientX,t.clientY);
+  if(hit?.closest(".canvas-navigation,.graph-overview-bar"))continue;
+  touches.set(t.identifier,{...touchPoint(t),background:!hit?.closest(".graph-node,.graph-wire")});
  }
- if(!touches.size)return;
- e.preventDefault();beginTouch();
-},{passive:false});
-view.addEventListener("touchmove",e=>{
+ beginTouch();if(touchGesture)e.preventDefault();
+},{passive:false,capture:true});
+document.addEventListener("touchmove",e=>{
  if(!touchGesture)return;
- for(const t of e.touches)if(touches.has(t.identifier))touches.set(t.identifier,touchPoint(t));
+ for(const t of e.touches){const old=touches.get(t.identifier);if(old)touches.set(t.identifier,{...old,...touchPoint(t)})}
  const [a,b]=touches.values();if(!a)return;
  e.preventDefault();const rect=view.getBoundingClientRect(),x=b?(a.x+b.x)/2:a.x,y=b?(a.y+b.y)/2:a.y;
  if(b&&touchGesture.dist>0)setZoom(touchGesture.zoom*Math.hypot(a.x-b.x,a.y-b.y)/touchGesture.dist);
  view.scrollLeft=touchGesture.anchorX*zoom-(x-rect.left);view.scrollTop=touchGesture.anchorY*zoom-(y-rect.top);
-},{passive:false});
+},{passive:false,capture:true});
 function endTouch(e){let changed=false;for(const t of e.changedTouches)changed=touches.delete(t.identifier)||changed;if(changed)beginTouch()}
-view.addEventListener("touchend",endTouch);view.addEventListener("touchcancel",endTouch);
+document.addEventListener("touchend",endTouch,true);document.addEventListener("touchcancel",endTouch,true);
