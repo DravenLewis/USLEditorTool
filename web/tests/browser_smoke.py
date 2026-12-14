@@ -16,11 +16,15 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 1440, "height": 1000})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
         base = f"http://127.0.0.1:{server.server_port}"
         page.goto(base + "/tests/graph-smoke.html")
         expect(page.locator("#result")).to_have_text("PASS")
         page.goto(base)
+        expect(page.locator(".menu-bar")).to_be_visible()
+        assert page.locator("#code-library").bounding_box()["x"] < page.locator("#code-editor-dock").bounding_box()["x"] < page.locator("#code-preview-dock").bounding_box()["x"]
         if args.wasm:
             expect(page.locator("#status")).to_have_text("Compiler ready", timeout=30000)
             page.locator("#compile").click()
@@ -43,6 +47,13 @@ try:
         page.locator("#source").press("Escape")
         page.locator("#source").fill(original)
         page.locator("#graph-tab").click()
+        assert page.locator("#graph-library").bounding_box()["x"] < page.locator("#graph-editor-dock").bounding_box()["x"] < page.locator("#graph-inspector").bounding_box()["x"]
+        assert page.locator("#graph-inspector").bounding_box()["y"] < page.locator("#graph-preview-dock").bounding_box()["y"]
+        expect(page.locator("#graph-bottom")).not_to_be_visible()
+        page.locator(".menu").filter(has=page.get_by_text("View", exact=True)).locator("summary").click()
+        page.locator('[data-command="view-generated"]').click()
+        expect(page.locator("#graph-source-text")).to_be_visible()
+        page.locator("#graph-bottom-close").click()
         if args.wasm:
             expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
             pixel = page.locator("#material-preview").evaluate("""canvas => {
@@ -132,6 +143,47 @@ try:
             expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
         page.locator("#library-inputs").click()
         expect(page.locator("#material-input-list").locator(".input-row").first).to_be_visible()
+        assert not errors, errors
+        mobile = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        phone = mobile.new_page()
+        phone_errors = []
+        phone.on("pageerror", lambda error: phone_errors.append(str(error)))
+        phone.goto(base)
+        expect(phone.locator("#mobile-panes")).to_be_visible()
+        expect(phone.locator("#source")).to_be_visible()
+        expect(phone.locator("#code-library")).not_to_be_visible()
+        phone.locator('#mobile-panes [data-pane="library"]').tap()
+        expect(phone.locator("#code-library")).to_be_visible()
+        phone.locator("#files").get_by_role("button", name="main.usl", exact=True).tap()
+        expect(phone.locator("#source")).to_be_visible()
+        if args.wasm:
+            expect(phone.locator("#status")).to_have_text("Compiler ready", timeout=30000)
+            phone.locator("#compile").tap()
+            expect(phone.locator("#status")).to_have_text("Compilation successful", timeout=30000)
+        phone.locator("#graph-tab").tap()
+        expect(phone.locator("#graph-viewport")).to_be_visible()
+        expect(phone.locator("#graph-library")).not_to_be_visible()
+        phone.locator('#mobile-panes [data-pane="library"]').tap()
+        phone.get_by_role("button", name="Scale Color", exact=True).tap()
+        expect(phone.locator("#graph-viewport")).to_be_visible()
+        expect(phone.locator("#graph-nodes .graph-node")).to_have_count(3)
+        phone.locator("#graph-frame").tap()
+        phone.locator("#graph-zoom-in").tap()
+        phone.locator('#mobile-panes [data-pane="inspector"]').tap()
+        expect(phone.locator("#node-inspector")).to_contain_text("Scale Color")
+        phone.locator('#mobile-panes [data-pane="preview"]').tap()
+        expect(phone.locator("#material-preview")).to_be_visible()
+        if args.wasm:
+            expect(phone.locator("#preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
+        phone.locator('#mobile-panes [data-pane="bottom"]').tap()
+        expect(phone.locator("#graph-source-text")).to_be_visible()
+        assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth"), "horizontal overflow"
+        phone.set_viewport_size({"width": 844, "height": 390})
+        expect(phone.locator("#mobile-panes")).to_be_visible()
+        phone.locator('#mobile-panes [data-pane="canvas"]').tap()
+        assert phone.locator("#graph-viewport").bounding_box()["height"] > 100
+        assert not phone_errors, phone_errors
+        mobile.close()
         print("Browser smoke tests passed" + (" with real WASM compiler" if args.wasm else " (graph only)"))
         browser.close()
 finally:
