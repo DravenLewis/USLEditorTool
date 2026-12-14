@@ -43,3 +43,15 @@ The default compiler rejects deprecated syntax with USL-E-DEPRECATED. Enable
 "Allow deprecated syntax" explicitly for older projects. The desktop editor is
 retained and its existing generated shaders use compatibility mode during migration.
 Rebuild both generated compiler files after updating the pinned submodule.
+
+## Material graph workspace
+
+The web edition includes Code and Material Graph tabs, a node palette, draggable
+nodes, typed socket connections, cycle validation, literal/default inspection,
+undo/redo, graph persistence, and a generator that sends graph.usl to the same
+WASM compiler. The browser uses the desktop graph version-2 shape for its limited
+unlit fragment subset. It can import/export compatible standalone .material files;
+materials with image/module dependencies, multiple functions or unsupported node
+operations are explicitly rejected. The desktop editor's full material graph,
+custom node designer, PBR materials, image resources and native viewport are not
+ported yet. Live GPU previews need a browser-compatible GLSL backend.

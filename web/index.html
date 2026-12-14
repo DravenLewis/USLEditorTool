@@ -1,7 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>USL Studio</title><link rel="stylesheet" href="./style.css"></head>
 <body><header><strong>USL Studio</strong><span id="status" role="status">Loading compiler…</span></header>
-<main><aside><h2>Project</h2><div id="files"></div><button id="add">New file</button><button id="remove">Delete file</button><button id="load">Import project</button><input id="upload" type="file" accept=".json" hidden><button id="save">Export project</button></aside>
+<nav class="workspace-tabs" aria-label="Workspace"><button id="code-tab" aria-selected="true">USL Code</button><button id="graph-tab" aria-selected="false">Material Graph</button></nav>
+<main id="code-workspace"><aside><h2>Project</h2><div id="files"></div><button id="add">New file</button><button id="remove">Delete file</button><button id="load">Import project</button><input id="upload" type="file" accept=".json" hidden><button id="save">Export project</button></aside>
 <section class="source"><div class="toolbar"><label for="entry">Entry</label><select id="entry"></select><label for="stage">Stage</label><select id="stage"><option value="0">Vertex</option><option value="1" selected>Fragment</option><option value="2">Compute</option></select><label for="limit">Binding slots</label><input id="limit" type="number" min="1" max="65536" value="32"><label><input id="legacy" type="checkbox"> Allow deprecated syntax</label><button id="compile" disabled>Compile</button></div><label id="filename" for="source">Source</label><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></section>
 <section class="result"><h2>Generated HLSL</h2><pre id="output" tabindex="0"></pre><h2>Diagnostics</h2><pre id="diagnostics" role="log"></pre></section></main>
-<footer>Native USL compiler · WebAssembly · HLSL output · No server-side compilation</footer><script type="module" src="./app.js"></script></body></html>
+<main id="graph-workspace" hidden>
+<aside class="palette"><h2>Nodes</h2><div id="node-palette"></div><h2>Material</h2><button id="graph-export">Export material</button><button id="graph-import">Import material</button><input type="file" id="graph-upload" accept=".material,.json" hidden></aside>
+<section class="graph-panel"><div class="toolbar"><button id="graph-undo">Undo</button><button id="graph-redo">Redo</button><button id="graph-generate">Generate USL</button><button id="graph-compile">Generate &amp; compile</button><span id="graph-status" role="status"></span></div><div id="graph-viewport"><div id="graph-canvas"><svg id="graph-wires" aria-hidden="true"></svg><div id="graph-nodes"></div></div></div></section>
+<aside class="inspector"><h2>Inspector</h2><div id="node-inspector">Select a node.</div><h2>Preview</h2><div class="preview-placeholder">GPU preview requires the browser GLSL backend.</div></aside>
+</main>
+<footer>Native USL compiler · WebAssembly · HLSL output · No server-side compilation</footer><script type="module" src="./app.js"></script><script type="module" src="./graph-ui.js"></script></body></html>

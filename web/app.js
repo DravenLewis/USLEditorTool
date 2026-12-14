@@ -31,3 +31,12 @@ const worker=new Worker("./compiler-worker.js");
 worker.onmessage=({data})=>{if(data.kind==="ready"){$("status").textContent="Compiler ready";setReady(true)}else if(data.kind==="result"){busy=false;setReady(true);$("output").textContent=data.output||"";$("diagnostics").textContent=data.error||"";$("status").textContent=data.error?"Compilation failed":"Compilation successful"}else if(data.kind==="fatal"){busy=false;setReady(false);$("status").textContent="Compiler unavailable";$("diagnostics").textContent=data.error}};
 worker.onerror=e=>{busy=false;setReady(false);$("status").textContent="Compiler unavailable";$("diagnostics").textContent=e.message};
 $("compile").onclick=()=>{const limit=Number($("limit").value);if(!ready||busy||!Number.isInteger(limit)||limit<1||limit>65536){$("diagnostics").textContent="Enter a valid binding slot count.";return}busy=true;setReady(true);$("status").textContent="Compiling…";$("diagnostics").textContent="";worker.postMessage({files,entry,stage:Number($("stage").value),limit,allowDeprecated:$("legacy").checked})};refresh();
+// Graph authoring only writes a named generated file, never overwrites arbitrary source.
+window.addEventListener("usl:generated",event=>{
+    const path="graph.usl";
+    if(Object.hasOwn(files,path)&&!confirm("Replace the generated graph.usl file?"))return;
+    files[path]=event.detail.source;active=entry=path;$("stage").value="1";refresh();
+    $("code-tab").click();
+    if(event.detail.compile&&ready&&!busy)$("compile").click();
+    else if(event.detail.compile)$("diagnostics").textContent="Compiler is not ready. Use Compile when it becomes available.";
+});
