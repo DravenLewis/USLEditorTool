@@ -187,3 +187,15 @@ now report a hard `USL-E-DEPRECATED` diagnostic with a suggested replacement.
 For existing assets, use `uslc --allow-deprecated` with the built-in backend or
 construct `usl::Compiler(usl::TargetLimits{}, true)`. The v2 external plugin ABI
 has no compatibility flag and continues to compile in strict mode.
+
+## GLSL ES graphics target
+
+Use `uslc --glsl --stage vert|frag -o shader.glsl source.usl` or
+`Compiler::glsl(module, stage)` for the checked AST GLSL ES 3.00 backend.
+Vertex attributes are named usl_attr_N, varyings usl_vary_N, and fragment
+outputs usl_target_N. User identifiers are prefixed u_. Combined texture/sampler
+uniform names usl_tex_TEXTUREBINDING_SAMPLERBINDING identify both bindings.
+Uniform blocks lower to ordinary named GLSL structs, not binary HLSL layouts.
+WebGL 2 lacks compute and storage buffers; reachable unsupported constructs
+produce diagnostics rather than being silently replaced. GPU validation is
+still required for the generated target, especially less common numeric overloads.

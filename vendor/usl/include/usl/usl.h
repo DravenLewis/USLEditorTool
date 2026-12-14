@@ -86,6 +86,8 @@ class Compiler {
     Module parse(const std::string& source, const std::string& file = "<memory>", ImportResolver = {}) const;
     Module load(const std::string& file, const std::vector<std::string>& includeDirectories = {}) const;
     std::string hlsl(const Module&, Stage) const;
+    // WebGL 2 / GLSL ES 3.00 graphics target. Unsupported GPU features fail explicitly.
+    std::string glsl(const Module&, Stage) const;
 };
 const char* stageName(Stage);
 } // namespace usl

@@ -40,7 +40,7 @@ try:
         page.locator("#source").press("Escape")
         page.locator("#source").fill(original)
         page.locator("#graph-tab").click()
-        expect(page.locator("#preview-status")).to_have_text("WebGL preview ready")
+        expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready" if args.wasm else "WebGL preview ready (compiler unavailable)", timeout=30000)
         pixel = page.locator("#material-preview").evaluate("""canvas => {
             const gl = canvas.getContext("webgl2");
             const pixel = new Uint8Array(4);
@@ -71,6 +71,11 @@ try:
         if args.wasm:
             expect(page.locator("#status")).to_have_text("Compilation successful", timeout=30000)
             expect(page.locator("#output")).to_contain_text("SV_Target0")
+            page.locator("#target").select_option("glsl")
+            page.locator("#compile").click()
+            expect(page.locator("#status")).to_have_text("Compilation successful", timeout=30000)
+            expect(page.locator("#output")).to_contain_text("#version 300 es")
+            page.locator("#target").select_option("hlsl")
             page.locator("#source").fill(page.locator("#source").input_value().replace("(POSITION)", " @position"))
             page.locator("#compile").click()
             expect(page.locator("#diagnostics")).to_contain_text("USL-E-DEPRECATED", timeout=30000)
@@ -83,7 +88,10 @@ try:
         page.get_by_role("button", name="Tint Strength", exact=True).click()
         page.get_by_role("button", name="Output Tint Strength", exact=True).click()
         page.get_by_role("button", name="Material Output input Color", exact=True).click()
-        expect(page.locator("#preview-status")).to_contain_text("Custom USL nodes require")
+        if args.wasm:
+            expect(page.locator("#preview-status")).to_have_text("Compiled USL preview ready", timeout=30000)
+        else:
+            expect(page.locator("#preview-status")).to_contain_text("Custom USL nodes require")
         page.once("dialog", lambda dialog: dialog.accept())
         if args.wasm:
             page.locator("#graph-compile").click()

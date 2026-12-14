@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
     try {
         std::string sourcePath, output, reflection, plugin;
         usl::Stage stage = usl::Stage::Vertex;
-        bool check = false, allowDeprecated = false;
+        bool check = false, allowDeprecated = false, glsl = false;
         std::vector<std::string> includes;
         for (int i = 1; i < argc; ++i) {
             std::string arg = argv[i];
@@ -67,6 +67,8 @@ int main(int argc, char** argv) {
             };
             if (arg == "--check")
                 check = true;
+            else if (arg == "--glsl")
+                glsl = true;
             else if (arg == "--allow-deprecated")
                 allowDeprecated = true;
             else if (arg == "-I" || arg == "--include")
@@ -96,7 +98,9 @@ int main(int argc, char** argv) {
         }
         if (sourcePath.empty() || (!check && output.empty()))
             throw std::runtime_error("Usage: uslc source.usl --stage vert|frag|compute -o output.hlsl "
-                                     "[--reflection output.json] [--backend module.dll] [--allow-deprecated]");
+                                     "[--reflection output.json] [--backend module.dll] [--allow-deprecated] [--glsl]");
+        if (glsl && !plugin.empty())
+            throw std::runtime_error("--glsl selects the built-in GLSL backend");
         if (allowDeprecated && !plugin.empty())
             throw std::runtime_error("--allow-deprecated is not supported with backend ABI v2; use the built-in backend");
         usl::Compiler compiler(usl::TargetLimits{}, allowDeprecated);
@@ -108,7 +112,7 @@ int main(int argc, char** argv) {
         }
         std::string result;
         if (plugin.empty())
-            result = compiler.hlsl(module, stage);
+            result = glsl ? compiler.glsl(module, stage) : compiler.hlsl(module, stage);
         else {
             Plugin loaded;
             auto* backend = loaded.load(plugin);

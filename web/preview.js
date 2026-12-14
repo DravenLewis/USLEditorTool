@@ -1,4 +1,4 @@
-import {validate} from "./graph-model.js";
+import {validate,generate} from "./graph-model.js";
 // Deliberately limited GLSL lowering for the built-in graph subset, not an HLSL
 // translator. Arbitrary custom USL is checked by the real WASM compiler instead.
 const functions=new Set(["sin","cos","tan","abs","sqrt","floor","ceil","fract","min","max","pow","mix","clamp","smoothstep","step","length","dot","normalize","saturate","float","vec2","vec3","vec4"]);
@@ -22,13 +22,13 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
 uniform vec2 orbit; uniform float zoom;
-out vec2 vUV; out vec3 vNormal;
+out vec2 vUV; out vec3 vNormal; out vec2 usl_vary_0; out vec3 usl_vary_1; out vec3 usl_vary_2;
 void main(){
  float cy=cos(orbit.x),sy=sin(orbit.x),cx=cos(orbit.y),sx=sin(orbit.y);
  mat3 yaw=mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy);
  mat3 pitch=mat3(1.,0.,0., 0.,cx,sx, 0.,-sx,cx);
  mat3 rot=pitch*yaw;
- vec3 p=rot*position;vNormal=rot*normal;vUV=uv;
+ vec3 p=rot*position;vNormal=rot*normal;vUV=uv;usl_vary_0=uv;usl_vary_1=vNormal;usl_vary_2=p;
  float w=3.8-p.z;
  gl_Position=vec4(p.xy*zoom*2.6, -p.z*.25,w);
 }`;
@@ -64,10 +64,19 @@ export function createPreview(canvas,status,mesh,lit,reset){
  for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,2,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,32,offset)}
  function loadMesh(){const data=geometry(mesh.value);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);count=data.length/8;draw()}
  function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
- function build(source){let vs,fs,p;try{vs=shader(gl.VERTEX_SHADER,vertex);fs=shader(gl.FRAGMENT_SHADER,fragHead+source+fragTail);p=gl.createProgram();gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p}catch(e){if(p)gl.deleteProgram(p);throw e}finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs)}}
+ function build(source,compiled=false){let vs,fs,p;try{vs=shader(gl.VERTEX_SHADER,vertex);fs=shader(gl.FRAGMENT_SHADER,compiled?source.replace(/void main\(\)\s*\{/, "void usl_material_main() {")+"\nin vec3 vNormal; uniform bool lit;\nvoid main(){usl_material_main(); if(lit){float light=.24+.76*max(0.,dot(normalize(vNormal),normalize(vec3(-.5,.8,1.))));usl_target_0.rgb*=light;}}":fragHead+source+fragTail);p=gl.createProgram();gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p}catch(e){if(p)gl.deleteProgram(p);throw e}finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs)}}
  function draw(){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.075,.095,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!program)return;gl.enable(gl.DEPTH_TEST);gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform2f(gl.getUniformLocation(program,"orbit"),yaw,pitch);gl.uniform1f(gl.getUniformLocation(program,"zoom"),zoom);gl.uniform1i(gl.getUniformLocation(program,"lit"),lit.checked?1:0);gl.drawArrays(gl.TRIANGLES,0,count)}
  loadMesh();mesh.onchange=loadMesh;lit.onchange=draw;reset.onclick=()=>{yaw=.35;pitch=.2;zoom=1;draw()};
  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*.012;pitch=Math.max(-1.5,Math.min(1.5,drag[3]+(e.clientY-drag[1])*.012));draw()};canvas.onpointerup=canvas.onpointercancel=()=>drag=null;canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.35,Math.min(2,zoom*Math.exp(-e.deltaY*.001)));draw()},{passive:false});
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();message("GPU context lost; reload Studio to restore preview",true)});
- return {update(graph){try{const source=graphGLSL(graph);if(source!==key){const next=build(source);if(program)gl.deleteProgram(program);program=next;key=source}draw();message("WebGL preview ready")}catch(e){message("Preview: "+e.message+" (last successful preview retained)",true)}}};
+ // The standalone graph test can run without a built compiler; only that
+ // fallback uses the restricted JS preview. Normal Studio uses native GLSL.
+ let workerReady=false,workerUnavailable=false,request=0,last=null,scheduled=null,pendingKey="";
+ const worker=new Worker("./compiler-worker.js");
+ function install(source,compiled){const next=build(source,compiled);if(program)gl.deleteProgram(program);program=next;draw();message(compiled?"Compiled USL preview ready":"WebGL preview ready (compiler unavailable)")}
+ function fallback(graph){try{const src=graphGLSL(graph);if(src!==key){install(src,false);key=src}else draw()}catch(e){message("Preview: "+e.message+" (last successful preview retained)",true)}}
+ function queue(){if(!last)return;clearTimeout(scheduled);if(workerUnavailable){fallback(last.graph);return}if(!workerReady)return;const {graph,files}=last;try{const source=generate(graph),entry="__preview.usl",all={...files,[entry]:source};const signature=JSON.stringify(all);if(signature===pendingKey)return;pendingKey=signature;const id=++request;message("Compiling USL preview…");scheduled=setTimeout(()=>worker.postMessage({id,files:all,entry,stage:1,limit:32,target:"glsl",allowDeprecated:false}),80)}catch(e){message(e.message,true)}}
+ worker.onmessage=({data})=>{if(data.kind==="ready"){workerReady=true;queue()}else if(data.kind==="fatal"){workerUnavailable=true;if(last)fallback(last.graph)}else if(data.kind==="result"&&data.id===request){if(data.error){message("Preview: "+data.error+" (last successful preview retained)",true);return}try{install(data.output,true)}catch(e){message("Preview: "+e.message+" (last successful preview retained)",true)}}};
+ worker.onerror=()=>{workerUnavailable=true;if(last)fallback(last.graph)};
+ return {update(graph,files={}){last={graph:JSON.parse(JSON.stringify(graph)),files};queue()}};
 }
