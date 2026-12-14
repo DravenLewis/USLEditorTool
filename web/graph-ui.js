@@ -13,7 +13,7 @@ const fn=()=>activeFunction(graph),status=t=>$("graph-status").textContent=t;
 function persist(){try{localStorage.setItem(key,JSON.stringify(graph))}catch{status("Local save unavailable; export material.")}}
 function before(){undo.push({graph:copy(graph)});if(undo.length>50)undo.shift();redo=[]}
 function commit(action,filesBefore=null){const previous=copy(graph);try{action();validate(graph);undo.push({graph:previous,files:filesBefore});if(undo.length>50)undo.shift();redo=[];persist();status("");render();return true}catch(e){graph=previous;if(filesBefore)window.uslProject.restore(filesBefore);render();status(e.message);return false}}
-function tab(isGraph){$("code-workspace").hidden=isGraph;$("graph-workspace").hidden=!isGraph;$("code-tab").setAttribute("aria-selected",String(!isGraph));$("graph-tab").setAttribute("aria-selected",String(isGraph));if(isGraph){updatePalette();render();requestAnimationFrame(wires)}else{preview?.pause();nodePreviews?.pause()}}
+function tab(isGraph){$("code-workspace").hidden=isGraph;$("graph-workspace").hidden=!isGraph;$("code-tab").setAttribute("aria-selected",String(!isGraph));$("graph-tab").setAttribute("aria-selected",String(isGraph));if(isGraph){updatePalette();render();requestAnimationFrame(wires)}else{preview?.pause();nodePreviews?.pause()}window.dispatchEvent(new CustomEvent("usl:workspace",{detail:{graph:isGraph}}))}
 $("code-tab").onclick=()=>tab(false);$("graph-tab").onclick=()=>tab(true);
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function button(text,action){const b=element("button","",text);b.type="button";b.onclick=action;return b}
@@ -22,7 +22,7 @@ function select(values,value,change){const s=element("select");for(const v of va
 function labeled(parent,label,input){const l=element("label","",label);l.append(input);parent.append(l);return input}
 function field(parent,label,value,action,kind="text"){const input=element("input");input.type=kind;input.value=value??"";input.onchange=()=>action(input.value);return labeled(parent,label,input)}
 function nextId(){let id;do{id="node_"+(++serial)}while(fn().nodes.some(n=>n.id===id));return id}
-function spawn(factory){commit(()=>{const id=nextId(),p=[50+(fn().nodes.length%5)*210,50+Math.floor(fn().nodes.length/5)*180];fn().nodes.push(factory(id,p));selected=id;multi=new Set([id])})}
+function spawn(factory){const added=commit(()=>{const id=nextId(),p=[50+(fn().nodes.length%5)*210,50+Math.floor(fn().nodes.length/5)*180];fn().nodes.push(factory(id,p));selected=id;multi=new Set([id])});if(added)window.dispatchEvent(new Event("usl:node-added"))}
 function add(kind){if(kind==="output")return;spawn((id,p)=>makeNode(kind,id,p))}
 function libraryNodes(){const defs=[];const files=window.uslProject?.files()||{};const refs=new Set(material(graph).usl.map(d=>modulePath(d.path)));for(const [path,source] of Object.entries(files)){
  if(!path.startsWith("custom/")&&!path.startsWith("builtin/")&&!refs.has(path))continue;
@@ -167,7 +167,7 @@ function setZoom(value){zoom=Math.max(.2,Math.min(2,value));$("graph-canvas").st
 function frameAll(){const nodes=fn().nodes,view=$("graph-viewport");if(!nodes.length)return;const minX=Math.min(...nodes.map(n=>n.position[0])),minY=Math.min(...nodes.map(n=>n.position[1])),maxX=Math.max(...nodes.map(n=>n.position[0]+205)),maxY=Math.max(...nodes.map(n=>n.position[1]+Math.max(150,n.input_ports.length*29+80)));setZoom(Math.min(1.25,(view.clientWidth-24)/(maxX-minX),(view.clientHeight-24)/(maxY-minY)));view.scrollLeft=Math.max(0,minX*zoom-12);view.scrollTop=Math.max(0,minY*zoom-12)}
 $("graph-frame").onclick=frameAll;$("graph-zoom-out").onclick=()=>setZoom(zoom/1.2);$("graph-zoom-in").onclick=()=>setZoom(zoom*1.2);
 $("graph-arrange").onclick=()=>commit(()=>{const map=new Map(fn().nodes.map(n=>[n.id,n])),depth=new Map(),counts=new Map();function level(n){if(!depth.has(n.id))depth.set(n.id,Math.max(0,...n.inputs.filter(Boolean).map(r=>level(map.get(r[0]))+1)));return depth.get(n.id)}for(const n of fn().nodes){const d=level(n),row=counts.get(d)||0;counts.set(d,row+1);n.position=[30+d*240,30+row*230]}});
-const view=$("graph-viewport");view.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(zoom*(e.deltaY<0?1.1:1/1.1))}},{passive:false});
+const view=$("graph-viewport");view.addEventListener("wheel",e=>{if(!e.target.closest("input,select,textarea")){e.preventDefault();const r=view.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,a=(view.scrollLeft+x)/zoom,b=(view.scrollTop+y)/zoom;setZoom(zoom*(e.deltaY<0?1.1:1/1.1));view.scrollLeft=a*zoom-x;view.scrollTop=b*zoom-y}},{passive:false});
 view.addEventListener("pointerdown",e=>{if(e.button!==1)return;e.preventDefault();const start=[e.clientX,e.clientY,view.scrollLeft,view.scrollTop];view.setPointerCapture(e.pointerId);const move=x=>{view.scrollLeft=start[2]+start[0]-x.clientX;view.scrollTop=start[3]+start[1]-x.clientY};const done=()=>{view.removeEventListener("pointermove",move);view.removeEventListener("pointerup",done);view.removeEventListener("pointercancel",done)};view.addEventListener("pointermove",move);view.addEventListener("pointerup",done);view.addEventListener("pointercancel",done)});
 document.addEventListener("keydown",e=>{if($("graph-workspace").hidden||$("custom-dialog").open||$("node-designer").open||["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName))return;const n=fn().nodes.find(x=>x.id===selected),key=e.key.toLowerCase(),ids=multi.size?multi:new Set(n?[n.id]:[]);if(key==="f"){e.preventDefault();frameNodes(ids)}else if(key==="home"){e.preventDefault();frameAll()}else if(key==="tab"){e.preventDefault();showLibrary("nodes");$("node-search").focus()}else if(key==="delete"&&ids.size){e.preventDefault();deleteNodes(ids)}else if(e.ctrlKey||e.metaKey){if(key==="a"){e.preventDefault();multi=new Set(fn().nodes.map(n=>n.id));selected=[...multi].at(-1);render()}else if(key==="d"&&ids.size){e.preventDefault();pasteNodes(fn().nodes.filter(n=>ids.has(n.id)&&n.op!=="return"),true)}else if(key==="c"&&ids.size){e.preventDefault();clipboard=copy(fn().nodes.filter(n=>ids.has(n.id)&&n.op!=="return"))}else if(key==="v"&&clipboard){e.preventDefault();pasteNodes(clipboard,false)}else if(key==="z"){e.preventDefault();$(e.shiftKey?"graph-redo":"graph-undo").click()}else if(key==="y"){e.preventDefault();$("graph-redo").click()}}});
 function pasteNodes(nodes,keepExternal){if(!nodes.length)return;commit(()=>{const map=new Map();for(const n of nodes)map.set(n.id,nextId());const present=new Set(fn().nodes.map(n=>n.id));for(const n of nodes){const c=copy(n);c.id=map.get(n.id);c.position=[n.position[0]+35,n.position[1]+45];c.inputs=c.inputs.map(r=>r?(map.has(r[0])?[map.get(r[0]),r[1]]:keepExternal&&present.has(r[0])?r:null):null);fn().nodes.push(c)}multi=new Set(map.values());selected=[...multi].at(-1)})}
@@ -178,12 +178,12 @@ function drawOverview(){const map=$("graph-overview");if(!map||$("graph-workspac
 const overview=$("graph-overview");function navigateOverview(e){const r=overview.getBoundingClientRect(),{scale,ox,oy}=overviewTransform,x=((e.clientX-r.left)*overview.width/r.width-ox)/scale,y=((e.clientY-r.top)*overview.height/r.height-oy)/scale;view.scrollLeft=x*zoom-view.clientWidth/2;view.scrollTop=y*zoom-view.clientHeight/2;drawOverview()}
 overview.onpointerdown=e=>{overview.setPointerCapture(e.pointerId);navigateOverview(e)};overview.onpointermove=e=>{if(e.buttons)navigateOverview(e)};overview.addEventListener("wheel",e=>{e.preventDefault();setZoom(zoom*(e.deltaY<0?1.12:1/1.12));navigateOverview(e)},{passive:false});view.addEventListener("scroll",drawOverview);
 view.addEventListener("contextmenu",e=>{if(e.target.closest(".graph-node"))return;e.preventDefault();showLibrary("nodes");$("node-search").focus()});
-view.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest(".graph-node")||e.target.classList.contains("graph-wire"))return;const rect=$("graph-canvas").getBoundingClientRect(),x=(e.clientX-rect.left)/zoom,y=(e.clientY-rect.top)/zoom,start=[e.clientX,e.clientY],box=element("div","selection-box");$("graph-canvas").append(box);view.setPointerCapture(e.pointerId);let moved=false;const move=ev=>{const dx=(ev.clientX-start[0])/zoom,dy=(ev.clientY-start[1])/zoom;moved||=Math.abs(dx)+Math.abs(dy)>3;Object.assign(box.style,{left:Math.min(x,x+dx)+"px",top:Math.min(y,y+dy)+"px",width:Math.abs(dx)+"px",height:Math.abs(dy)+"px"})};const done=ev=>{view.removeEventListener("pointermove",move);view.removeEventListener("pointerup",done);view.removeEventListener("pointercancel",done);if(moved){const dx=(ev.clientX-start[0])/zoom,dy=(ev.clientY-start[1])/zoom,l=Math.min(x,x+dx),r=Math.max(x,x+dx),t=Math.min(y,y+dy),b=Math.max(y,y+dy);multi=new Set(fn().nodes.filter(n=>n.position[0]+185>=l&&n.position[0]<=r&&n.position[1]+100>=t&&n.position[1]<=b).map(n=>n.id));selected=[...multi].at(-1)||null}else{multi.clear();selected=null;pending=null}box.remove();render()};view.addEventListener("pointermove",move);view.addEventListener("pointerup",done);view.addEventListener("pointercancel",done)});
+view.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"||e.button!==0||e.target.closest(".graph-node")||e.target.classList.contains("graph-wire"))return;const rect=$("graph-canvas").getBoundingClientRect(),x=(e.clientX-rect.left)/zoom,y=(e.clientY-rect.top)/zoom,start=[e.clientX,e.clientY],box=element("div","selection-box");$("graph-canvas").append(box);view.setPointerCapture(e.pointerId);let moved=false;const move=ev=>{const dx=(ev.clientX-start[0])/zoom,dy=(ev.clientY-start[1])/zoom;moved||=Math.abs(dx)+Math.abs(dy)>3;Object.assign(box.style,{left:Math.min(x,x+dx)+"px",top:Math.min(y,y+dy)+"px",width:Math.abs(dx)+"px",height:Math.abs(dy)+"px"})};const done=ev=>{view.removeEventListener("pointermove",move);view.removeEventListener("pointerup",done);view.removeEventListener("pointercancel",done);if(moved){const dx=(ev.clientX-start[0])/zoom,dy=(ev.clientY-start[1])/zoom,l=Math.min(x,x+dx),r=Math.max(x,x+dx),t=Math.min(y,y+dy),b=Math.max(y,y+dy);multi=new Set(fn().nodes.filter(n=>n.position[0]+185>=l&&n.position[0]<=r&&n.position[1]+100>=t&&n.position[1]<=b).map(n=>n.id));selected=[...multi].at(-1)||null}else{multi.clear();selected=null;pending=null}box.remove();render()};view.addEventListener("pointermove",move);view.addEventListener("pointerup",done);view.addEventListener("pointercancel",done)});
 
 function updateSource(){try{$("graph-source-text").textContent=generate(graph)}catch(e){$("graph-source-text").textContent=e.message}}
 $("graph-source-toggle").onchange=()=>{$("graph-source-text").hidden=!$("graph-source-toggle").checked;if($("graph-source-toggle").checked)updateSource()};
 $("animate-inputs").onchange=()=>updatePreview(true);
-function updatePreview(force=false){if($("graph-workspace").hidden)return;if(graph.raw){preview?.pause();$("preview-status").textContent="Raw shader graph — Generate USL and use the code preview.";return}if(!preview)preview=createPreview($("material-preview"),$("preview-status"),$("preview-mesh"),$("preview-lit"),$("preview-reset"));preview.update(graph,window.uslProject?.files()||{}, {animate:$("animate-inputs").checked,force})}
+function updatePreview(force=false){if($("graph-workspace").hidden||(!force&&!$("graph-auto").checked))return;if(graph.raw){preview?.pause();$("preview-status").textContent="Raw shader graph — Generate USL and use the code preview.";return}if(!preview)preview=createPreview($("material-preview"),$("preview-status"),$("preview-mesh"),$("preview-lit"),$("preview-reset"));preview.update(graph,window.uslProject?.files()||{}, {animate:$("animate-inputs").checked,force})}
 updatePalette();
 
 function updateNodePreviews(){
@@ -201,3 +201,49 @@ window.addEventListener("usl:import-graph",async e=>{try{const next=await import
 $("graph-export-usl").onclick=async()=>{try{const source=await exportSourceGraph(graph);const url=URL.createObjectURL(new Blob([source],{type:"text/plain"}));const a=element("a");a.href=url;a.download="graph.usl";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){status(e.message)}};
 
 $("surface-add").onclick=()=>{if(graph.raw)return;commit(()=>{graph.active="frag";const id=nextId();addOutput(graph,id,[650,100+fn().nodes.filter(n=>n.op==="return").length*160]);selected=id;multi=new Set([id])})};
+
+window.uslGraphCommands={
+ preview:()=>{updatePreview(true);updateNodePreviews()},
+ copy:()=>{const ids=multi.size?multi:new Set(selected?[selected]:[]);clipboard=copy(fn().nodes.filter(n=>ids.has(n.id)&&n.op!=="return"))},
+ paste:()=>{if(clipboard)pasteNodes(clipboard,false)},
+ duplicate:()=>{const ids=multi.size?multi:new Set(selected?[selected]:[]);pasteNodes(fn().nodes.filter(n=>ids.has(n.id)&&n.op!=="return"),true)},
+ delete:()=>deleteNodes(multi.size?multi:new Set(selected?[selected]:[])),
+ selectAll:()=>{multi=new Set(fn().nodes.map(n=>n.id));selected=[...multi].at(-1);render()},
+ reload:()=>{updatePalette();render()},
+ useModule:path=>{try{const files=window.uslProject.files(),defs=discoverNodes(path,files[path]);if(!defs.length)throw Error("No node definitions");commit(()=>{const m=material(graph);if(!m.usl.some(d=>modulePath(d.path)===path))m.usl.push({path})});tab(true);status("Linked "+path)}catch(e){alert(e.message)}},
+ editInterface:path=>{try{const defs=discoverNodes(path,window.uslProject.files()[path]);if(!path.startsWith("custom/"))throw Error("Select a custom/ USL module first");const name=defs.length===1?defs[0].function.split("::").at(-1):prompt("Function name",defs[0].function.split("::").at(-1));if(name)designer.open(path,name)}catch(e){alert(e.message)}}
+};
+$("graph-auto").onchange=()=>{if($("graph-auto").checked)updatePreview(true)};
+$("builtin-edit").onclick=()=>window.uslProject.open("builtin/material.usl");
+window.addEventListener("usl:layout",()=>{if(!$("graph-workspace").hidden&&view.clientWidth){requestAnimationFrame(wires);requestAnimationFrame(drawOverview)}});
+// Track every contact inside the viewport by coordinates. Chromium's touch
+// hit adjustment may target a nearby node even if the finger is on blank space.
+// One finger on a node retains normal node controls; two fingers navigate.
+const touches=new Map();let touchGesture=null;
+function touchPoint(t){return {x:t.clientX,y:t.clientY}}
+function insideView(t){const r=view.getBoundingClientRect();return view.clientWidth>0&&view.clientHeight>0&&t.clientX>=r.left&&t.clientX<=r.right&&t.clientY>=r.top&&t.clientY<=r.bottom}
+function beginTouch(){
+ const [a,b]=touches.values();if(!a||(!b&&!a.background)){touchGesture=null;return}
+ const rect=view.getBoundingClientRect(),x=b?(a.x+b.x)/2:a.x,y=b?(a.y+b.y)/2:a.y;
+ touchGesture={zoom,dist:b?Math.hypot(a.x-b.x,a.y-b.y):0,anchorX:(view.scrollLeft+x-rect.left)/zoom,anchorY:(view.scrollTop+y-rect.top)/zoom};
+}
+document.addEventListener("touchstart",e=>{
+ if($("graph-workspace").hidden||!view.clientWidth)return;
+ for(const t of e.changedTouches){
+  if(!insideView(t))continue;
+  const hit=document.elementFromPoint(t.clientX,t.clientY);
+  if(hit?.closest(".canvas-navigation,.graph-overview-bar"))continue;
+  touches.set(t.identifier,{...touchPoint(t),background:!hit?.closest(".graph-node,.graph-wire")});
+ }
+ beginTouch();if(touchGesture)e.preventDefault();
+},{passive:false,capture:true});
+document.addEventListener("touchmove",e=>{
+ if(!touchGesture)return;
+ for(const t of e.touches){const old=touches.get(t.identifier);if(old)touches.set(t.identifier,{...old,...touchPoint(t)})}
+ const [a,b]=touches.values();if(!a)return;
+ e.preventDefault();const rect=view.getBoundingClientRect(),x=b?(a.x+b.x)/2:a.x,y=b?(a.y+b.y)/2:a.y;
+ if(b&&touchGesture.dist>0)setZoom(touchGesture.zoom*Math.hypot(a.x-b.x,a.y-b.y)/touchGesture.dist);
+ view.scrollLeft=touchGesture.anchorX*zoom-(x-rect.left);view.scrollTop=touchGesture.anchorY*zoom-(y-rect.top);
+},{passive:false,capture:true});
+function endTouch(e){let changed=false;for(const t of e.changedTouches)changed=touches.delete(t.identifier)||changed;if(changed)beginTouch()}
+document.addEventListener("touchend",endTouch,true);document.addEventListener("touchcancel",endTouch,true);
