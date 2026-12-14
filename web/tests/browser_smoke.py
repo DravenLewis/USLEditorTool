@@ -77,6 +77,8 @@ try:
             page.locator("#legacy").check()
             page.locator("#compile").click()
             expect(page.locator("#status")).to_have_text("Compilation successful", timeout=30000)
+        if args.wasm:
+            page.locator("#legacy").uncheck()
         page.locator("#graph-tab").click()
         page.get_by_role("button", name="Tint Strength", exact=True).click()
         page.get_by_role("button", name="Output Tint Strength", exact=True).click()
@@ -84,7 +86,6 @@ try:
         expect(page.locator("#preview-status")).to_contain_text("Custom USL nodes require")
         page.once("dialog", lambda dialog: dialog.accept())
         if args.wasm:
-            page.locator("#legacy").uncheck()
             page.locator("#graph-compile").click()
             expect(page.locator("#status")).to_have_text("Compilation successful", timeout=30000)
             expect(page.locator("#output")).to_contain_text("SV_Target0")
