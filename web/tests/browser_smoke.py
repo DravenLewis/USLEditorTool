@@ -188,9 +188,10 @@ try:
         before = int(phone.locator("#graph-zoom-label").inner_text().rstrip("%"))
         a, b = blank
         cdp.send("Input.dispatchTouchEvent", {"type":"touchStart","touchPoints":[dict(a,id=1),dict(b,id=2)]})
-        cdp.send("Input.dispatchTouchEvent", {"type":"touchMove","touchPoints":[{"x":a["x"]-16,"y":a["y"],"id":1},{"x":b["x"]+16,"y":b["y"],"id":2}]})
+        for delta in (8, 16, 24, 32):
+            cdp.send("Input.dispatchTouchEvent", {"type":"touchMove","touchPoints":[{"x":a["x"]-delta,"y":a["y"],"id":1},{"x":b["x"]+delta,"y":b["y"],"id":2}]})
         cdp.send("Input.dispatchTouchEvent", {"type":"touchEnd","touchPoints":[]})
-        phone.wait_for_function("(old) => parseInt(document.getElementById('graph-zoom-label').textContent) > old", arg=before)
+        phone.wait_for_function("(old) => parseInt(document.getElementById('graph-zoom-label').textContent) > old", arg=before, timeout=5000)
         phone.locator("#graph-zoom-in").tap()
         phone.locator(".graph-node").filter(has=phone.get_by_text("Scale Color", exact=True)).locator(".node-title").tap()
         phone.locator('#mobile-panes [data-pane="inspector"]').tap()
