@@ -3,7 +3,7 @@ const starter = {"main.usl":`shader Example
 import "color.usl" as Color
 
 class Pixel:
-    position: vec4 @position
+    position: vec4(POSITION)
 
 def frag(p: Pixel) -> vec4:
     return Color::blue()
@@ -30,4 +30,4 @@ function setReady(value){ready=value;$("compile").disabled=!ready||busy}
 const worker=new Worker("./compiler-worker.js");
 worker.onmessage=({data})=>{if(data.kind==="ready"){$("status").textContent="Compiler ready";setReady(true)}else if(data.kind==="result"){busy=false;setReady(true);$("output").textContent=data.output||"";$("diagnostics").textContent=data.error||"";$("status").textContent=data.error?"Compilation failed":"Compilation successful"}else if(data.kind==="fatal"){busy=false;setReady(false);$("status").textContent="Compiler unavailable";$("diagnostics").textContent=data.error}};
 worker.onerror=e=>{busy=false;setReady(false);$("status").textContent="Compiler unavailable";$("diagnostics").textContent=e.message};
-$("compile").onclick=()=>{const limit=Number($("limit").value);if(!ready||busy||!Number.isInteger(limit)||limit<1||limit>65536){$("diagnostics").textContent="Enter a valid binding slot count.";return}busy=true;setReady(true);$("status").textContent="Compiling…";$("diagnostics").textContent="";worker.postMessage({files,entry,stage:Number($("stage").value),limit})};refresh();
+$("compile").onclick=()=>{const limit=Number($("limit").value);if(!ready||busy||!Number.isInteger(limit)||limit<1||limit>65536){$("diagnostics").textContent="Enter a valid binding slot count.";return}busy=true;setReady(true);$("status").textContent="Compiling…";$("diagnostics").textContent="";worker.postMessage({files,entry,stage:Number($("stage").value),limit,allowDeprecated:$("legacy").checked})};refresh();

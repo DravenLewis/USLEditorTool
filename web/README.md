@@ -36,3 +36,10 @@ in Git; a future CI build can package them as an artifact.
 
 Binding limits are manually configured. The editor does not yet infer target
 GPU capabilities; WebGL limits cannot validate arbitrary HLSL targets.
+
+## Syntax migration
+
+The default compiler rejects deprecated syntax with USL-E-DEPRECATED. Enable
+"Allow deprecated syntax" explicitly for older projects. The desktop editor is
+retained and its existing generated shaders use compatibility mode during migration.
+Rebuild both generated compiler files after updating the pinned submodule.
